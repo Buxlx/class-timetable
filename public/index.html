@@ -1,0 +1,1895 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Class Timetable</title>
+<meta name="description" content="Post your classes and venues, get alerts before each one, download a calendar for the whole year, and build a clash-free timetable from course schedules.">
+<meta name="theme-color" content="#EDF1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#070C16" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: a departure-board header over a seven-day timetable grid, with the editor and calendar export below. */
+:root {
+  --font-display: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --bg: #EEF2F5;
+  --surface: #FFFFFF;
+  --surface-2: #F5F8FA;
+  --fg: #0D1822;
+  --muted: #53647A;
+  --line: #D3DBE3;
+  --accent: #1A4BD6;
+  --accent-fg: #FFFFFF;
+  --accent-soft: #E3EBFF;
+  --danger: #B3261E;
+
+  --board: #0A131B;
+  --board-line: #1E2E3C;
+  --board-text: #E8EEF4;
+  --board-dim: #8A9DB1;
+  --board-amber: #F7B731;
+
+  --k0: #1A4BD6; --k0bg: #E3EBFF;
+  --k1: #17795A; --k1bg: #DDF3EA;
+  --k2: #B1236E; --k2bg: #FBE3F0;
+  --k3: #A34A07; --k3bg: #FDE9D6;
+  --k4: #6A3FC9; --k4bg: #EBE4FB;
+  --k5: #0E7490; --k5bg: #D9F0F6;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #091017; --surface: #101A24; --surface-2: #0D161F; --fg: #E5EDF5; --muted: #96A7BA; --line: #223241;
+    --accent: #7C9DFF; --accent-fg: #0A1220; --accent-soft: #1A2542; --danger: #FF8A80;
+    --board: #04080C; --board-line: #1B2A37;
+    --k0: #8BA9FF; --k0bg: #1A2646;
+    --k1: #5FD3A8; --k1bg: #12332A;
+    --k2: #F28BC0; --k2bg: #3A1830;
+    --k3: #F2A664; --k3bg: #3A2410;
+    --k4: #B79CFF; --k4bg: #2B2050;
+    --k5: #5CC8E0; --k5bg: #0F3140;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #091017; --surface: #101A24; --surface-2: #0D161F; --fg: #E5EDF5; --muted: #96A7BA; --line: #223241;
+  --accent: #7C9DFF; --accent-fg: #0A1220; --accent-soft: #1A2542; --danger: #FF8A80;
+  --board: #04080C; --board-line: #1B2A37;
+  --k0: #8BA9FF; --k0bg: #1A2646;
+  --k1: #5FD3A8; --k1bg: #12332A;
+  --k2: #F28BC0; --k2bg: #3A1830;
+  --k3: #F2A664; --k3bg: #3A2410;
+  --k4: #B79CFF; --k4bg: #2B2050;
+  --k5: #5CC8E0; --k5bg: #0F3140;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+h1, h2, h3, h4, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-weight: 800; font-stretch: 115%; font-size: clamp(28px, 6vw, 42px); line-height: 1.05; letter-spacing: -.01em; text-wrap: balance; }
+.note { font-size: 13px; color: var(--muted); max-width: 46ch; }
+
+/* Board */
+.board {
+  background: var(--board); color: var(--board-text); border: 1px solid var(--board-line); border-radius: 10px;
+  padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 28px; align-items: end;
+}
+.board-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.board-label { font-family: var(--font-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--board-dim); }
+.board-time { font-family: var(--font-mono); font-weight: 600; font-size: clamp(18px, 4vw, 26px); color: var(--board-amber); font-variant-numeric: tabular-nums; }
+.board-title { font-family: var(--font-display); font-weight: 700; font-stretch: 108%; font-size: clamp(22px, 4.6vw, 32px); line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.board-venue { display: flex; gap: 8px; align-items: flex-start; color: var(--board-dim); font-size: 14px; overflow-wrap: anywhere; }
+.board-venue svg { flex: none; margin-top: 3px; }
+.board-side { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.board-count { font-family: var(--font-mono); font-weight: 500; font-size: 16px; color: var(--board-text); font-variant-numeric: tabular-nums; }
+.board .btn { background: var(--board-amber); border-color: var(--board-amber); color: #1B1300; }
+
+/* Buttons */
+.btn {
+  font: inherit; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg);
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.btn.ghost:hover { background: var(--surface-2); filter: none; }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 13px; }
+
+/* Panels */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; }
+.panel h2, .section-head h2 { font-family: var(--font-display); font-weight: 700; font-stretch: 108%; font-size: 20px; line-height: 1.2; }
+.hint { font-size: 13px; color: var(--muted); max-width: 70ch; }
+.row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; position: relative; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.track { width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+.track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .15s; }
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(18px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+label.f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; }
+label.f.inline { flex-direction: row; align-items: center; gap: 10px; }
+input[type="text"], input[type="time"], input[type="date"], select, textarea {
+  font: inherit; font-size: 16px; font-weight: 400; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 12px; min-height: 42px; width: 100%; min-width: 0;
+}
+select { width: auto; }
+textarea { resize: vertical; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.45; }
+input::placeholder { color: var(--muted); opacity: .8; }
+
+/* Week */
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
+.week { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.day.is-today { border-color: var(--accent); }
+.day header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.day h3 { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.tag { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 2px 6px; }
+.free { font-size: 13px; color: var(--muted); padding: 6px 2px; }
+.cls { background: var(--kbg); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cls-time { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--k); font-variant-numeric: tabular-nums; }
+.cls-title { font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.cls-venue { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.cls-venue svg { flex: none; margin-top: 3px; }
+.cls-notes { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.cls-actions { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; }
+.lnk { font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.lnk.danger { color: var(--danger); }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 18px 20px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.empty p { color: var(--muted); max-width: 60ch; }
+
+/* Form */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.form-grid .full { grid-column: 1 / -1; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip span { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600; font-size: 14px; cursor: pointer; }
+.chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.range-chip { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 0 12px; cursor: pointer; }
+.range-chip:hover { border-color: var(--accent); }
+.msg { font-size: 13px; min-height: 20px; color: var(--muted); }
+.msg.err { color: var(--danger); font-weight: 600; }
+.sem-list { display: flex; flex-direction: column; gap: 8px; }
+.sem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--surface-2); }
+.sem.active { border-color: var(--accent); }
+.sem-name { font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sem-dates { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.sem-actions { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.fallback { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+/* Alerts */
+.toasts { position: fixed; left: 0; right: 0; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 10px; align-items: center; pointer-events: none;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.toast { pointer-events: auto; width: min(100%, 460px); background: var(--board); color: var(--board-text); border: 1px solid var(--board-amber); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.toast-kicker { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--board-amber); }
+.toast-title { font-family: var(--font-display); font-weight: 700; font-stretch: 108%; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.toast-when { font-family: var(--font-mono); font-size: 14px; }
+.toast-venue { font-size: 13px; color: var(--board-dim); overflow-wrap: anywhere; }
+.toast-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.toast .btn { background: var(--board-amber); border-color: var(--board-amber); color: #1B1300; }
+.toast .btn.ghost { background: transparent; border-color: var(--board-line); color: var(--board-text); }
+
+
+/* Course planner */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.plbox { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.plbox > summary { list-style: none; cursor: pointer; padding: 16px 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.plbox > summary::-webkit-details-marker { display: none; }
+.plbox > summary h2 { font-family: var(--font-display); font-weight: 700; font-stretch: 108%; font-size: 20px; line-height: 1.2; }
+.plbox > summary::after { content: "Open"; margin-left: auto; font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.plbox[open] > summary::after { content: "Close"; }
+.plbox > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.pl-body { padding: 4px 22px 22px; display: flex; flex-direction: column; gap: 24px; }
+.pl-step { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pl-step + .pl-step { border-top: 1px solid var(--line); padding-top: 24px; }
+.pl-h { font-family: var(--font-display); font-weight: 700; font-stretch: 108%; font-size: 18px; line-height: 1.2; }
+.pl-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border: 1px dashed var(--line); border-radius: 8px; padding: 14px; background: var(--surface-2); }
+.pl-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.filebtn input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filebtn label { cursor: pointer; }
+.pl-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pl-files li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pl-files img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); flex: none; }
+.pl-doc { width: 40px; height: 40px; flex: none; border-radius: 6px; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.pl-fname { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.pl-courses { display: flex; flex-direction: column; gap: 8px; }
+.pl-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.plc { border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.plc > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.plc > summary::-webkit-details-marker { display: none; }
+.plc-take { display: inline-flex; align-items: center; cursor: pointer; }
+.plc-take input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.plc-name { flex: 1 1 180px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.plc-name strong { font-weight: 700; }
+.plc-body { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 14px; }
+.plo { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.plo-head { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; }
+.plo-head label { flex: 1 1 180px; }
+.plo-head .btns { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.pls { display: grid; grid-template-columns: 92px 124px 124px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.pls select { width: 100%; }
+.pl-empty { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+.pl-empty ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.plr { border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); min-width: 0; }
+.plr.best { border-color: var(--accent); }
+.plr-list { display: flex; flex-direction: column; gap: 14px; }
+.plr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.plr-head h4 { font-family: var(--font-display); font-weight: 700; font-stretch: 108%; font-size: 17px; margin-right: 8px; }
+.plr-day { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: start; border-top: 1px solid var(--line); padding-top: 8px; }
+.plr-d { font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding-top: 6px; }
+.plr-items { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.plr-item { background: var(--kbg); border-radius: 6px; padding: 6px 10px; font-size: 14px; font-weight: 600; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.plr-item b { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--k); font-variant-numeric: tabular-nums; }
+.plr-item small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.plr-free { font-size: 13px; color: var(--muted); }
+@media (max-width: 640px) {
+  .pl-body { padding: 4px 16px 18px; }
+  .plbox > summary { padding: 14px 16px; }
+  .pls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pls input[type="text"] { grid-column: 1 / -1; }
+  .pls .lnk { justify-self: start; }
+}
+
+@media (max-width: 640px) {
+  .board { grid-template-columns: 1fr; padding: 18px; }
+  .board-side { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .form-grid { grid-template-columns: 1fr; }
+  .panel { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .track, .track::after { transition: none; } }
+
+/* ===== Base rules (standalone page) ===== */
+[hidden]:not([hidden="until-found" i]) { display: none !important; }
+img { max-width: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+
+/* ===== Glass + silk layer ===== */
+:root {
+  --glass: rgba(255,255,255,.60);
+  --glass-2: rgba(255,255,255,.42);
+  --glass-edge: rgba(255,255,255,.75);
+  --glass-shadow: 0 10px 40px -12px rgba(38,56,120,.28), 0 2px 6px rgba(38,56,120,.06);
+  --sheen: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.18);
+  --aurora-a: #8FB0FF; --aurora-b: #D2A8FF; --aurora-c: #8EE4D0; --aurora-d: #FFB5D0;
+  --bg: #E8EDFA;
+  --muted: #475873;
+  --line: rgba(80,100,150,.22);
+  --edge-ink: rgba(70,90,150,.30);
+  --board-g1: rgba(16,26,60,.90); --board-g2: rgba(46,52,130,.82);
+  --surface: var(--glass); --surface-2: rgba(255,255,255,.52);
+  --r: 20px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass: rgba(24,34,56,.52); --glass-2: rgba(30,42,68,.40); --glass-edge: rgba(255,255,255,.14);
+    --glass-shadow: 0 14px 44px -14px rgba(0,0,0,.65), 0 2px 8px rgba(0,0,0,.25);
+    --sheen: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.03);
+    --aurora-a: #2F4BB0; --aurora-b: #5B2FA3; --aurora-c: #137A80; --aurora-d: #8A2F63;
+    --bg: #070C16; --line: rgba(160,185,230,.16); --surface: var(--glass); --surface-2: rgba(40,54,84,.42);
+    --edge-ink: rgba(255,255,255,.16); --board-g1: rgba(12,22,38,.78); --board-g2: rgba(28,40,78,.62);
+  }
+}
+:root[data-theme="dark"] {
+  --glass: rgba(24,34,56,.52); --glass-2: rgba(30,42,68,.40); --glass-edge: rgba(255,255,255,.14);
+  --glass-shadow: 0 14px 44px -14px rgba(0,0,0,.65), 0 2px 8px rgba(0,0,0,.25);
+  --sheen: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.03);
+  --aurora-a: #2F4BB0; --aurora-b: #5B2FA3; --aurora-c: #137A80; --aurora-d: #8A2F63;
+  --bg: #070C16; --line: rgba(160,185,230,.16); --surface: var(--glass); --surface-2: rgba(40,54,84,.42);
+  --edge-ink: rgba(255,255,255,.16); --board-g1: rgba(12,22,38,.78); --board-g2: rgba(28,40,78,.62);
+}
+
+html { background: var(--bg); }
+body { position: relative; background: transparent; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+body::before, body::after { content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none; }
+body::before {
+  background:
+    radial-gradient(38vmax 38vmax at 12% 8%, var(--aurora-a), transparent 62%),
+    radial-gradient(34vmax 34vmax at 88% 14%, var(--aurora-b), transparent 60%),
+    radial-gradient(40vmax 40vmax at 78% 92%, var(--aurora-c), transparent 62%),
+    radial-gradient(30vmax 30vmax at 8% 86%, var(--aurora-d), transparent 60%),
+    radial-gradient(26vmax 26vmax at 52% 48%, color-mix(in srgb, var(--aurora-b) 60%, transparent), transparent 66%);
+  filter: blur(8px); opacity: 1;
+}
+body::after { background: radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.35), transparent 60%); mix-blend-mode: soft-light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body::after { opacity: .12; } }
+:root[data-theme="dark"] body::after { opacity: .12; }
+@media (prefers-reduced-motion: no-preference) {
+  body::before { animation: drift 38s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-2.5vmax,2vmax,0) scale(1.06); } }
+}
+
+h1 { font-weight: 800; letter-spacing: -.02em; background: linear-gradient(180deg, var(--fg) 30%, color-mix(in srgb, var(--fg) 55%, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.eyebrow { opacity: .85; }
+
+.panel, .day, .plbox, .empty, .pl-empty, .plr, .plc, .plo, .sem, .pl-drop {
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow), var(--sheen);
+}
+.panel, .plbox, .day, .empty, .plr, .pl-empty { border-radius: var(--r); background: linear-gradient(145deg, var(--glass), var(--glass-2)); }
+.plc, .plo, .sem, .pl-drop { border-radius: 14px; background: var(--glass-2); box-shadow: var(--sheen); }
+.plo { background: var(--glass); }
+.pl-drop { border-style: dashed; }
+.day { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s; }
+.day:hover { transform: translateY(-2px); }
+.day.is-today { border-color: color-mix(in srgb, var(--accent) 70%, white); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 12px 40px -10px color-mix(in srgb, var(--accent) 45%, transparent), var(--sheen); }
+.plr.best { border-color: color-mix(in srgb, var(--accent) 70%, white); }
+.pl-step + .pl-step { border-top-color: var(--line); }
+.plbox > summary { border-radius: var(--r); transition: background .25s; }
+.plbox > summary:hover { background: rgba(255,255,255,.12); }
+
+.cls { background: color-mix(in srgb, var(--kbg) 72%, transparent); border: 1px solid rgba(255,255,255,.35); border-radius: 14px; box-shadow: var(--sheen); }
+.plr-item { background: color-mix(in srgb, var(--kbg) 75%, transparent); border: 1px solid rgba(255,255,255,.3); border-radius: 10px; }
+.tag { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 999px; padding: 2px 10px; }
+
+.board {
+  border-radius: 24px; border: 1px solid rgba(255,255,255,.22); position: relative; overflow: hidden;
+  background: linear-gradient(135deg, var(--board-g1), var(--board-g2));
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 24px 60px -20px rgba(20,30,80,.55), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.board::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.14), transparent 38%); }
+.board > * { position: relative; }
+
+.btn {
+  border-radius: 14px; border: 1px solid rgba(255,255,255,.45);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent));
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.5);
+  transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, filter .2s;
+}
+.btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(.985); }
+.btn.ghost { background: var(--glass-2); color: var(--fg); border: 1px solid var(--edge-ink); box-shadow: var(--sheen); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.btn.ghost:hover { background: var(--glass); }
+.board .btn, .toast .btn { background: linear-gradient(180deg, #FFD36B, var(--board-amber)); border-color: rgba(255,255,255,.5); color: #1B1300; }
+.board .btn.ghost, .toast .btn.ghost { background: rgba(255,255,255,.08); color: var(--board-text); border-color: rgba(255,255,255,.22); }
+.range-chip { background: var(--glass-2); border: 1px solid var(--edge-ink); border-radius: 999px; box-shadow: var(--sheen); transition: transform .2s, border-color .2s; }
+.range-chip:hover { transform: translateY(-1px); }
+
+input[type="text"], input[type="time"], input[type="date"], select, textarea {
+  background: var(--glass-2); border: 1px solid var(--edge-ink); border-radius: 12px;
+  box-shadow: inset 0 1px 3px rgba(20,30,70,.08); transition: border-color .2s, box-shadow .2s, background .2s;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); background: var(--glass); }
+.chip span { background: var(--glass-2); border: 1px solid var(--edge-ink); border-radius: 12px; box-shadow: var(--sheen); transition: background .2s, transform .2s, box-shadow .2s; }
+.chip span:hover { transform: translateY(-1px); }
+.chip input:checked + span { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent)); border-color: rgba(255,255,255,.45); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.5); }
+.track { background: color-mix(in srgb, var(--fg) 18%, transparent); box-shadow: inset 0 1px 3px rgba(0,0,0,.18); transition: background .25s; }
+.track::after { background: #fff; transition: transform .28s cubic-bezier(.3,1.4,.5,1); }
+.switch input:checked + .track { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, white), var(--accent)); }
+
+.toast {
+  border-radius: 20px; border: 1px solid rgba(255,255,255,.28);
+  background: linear-gradient(135deg, rgba(12,22,38,.80), rgba(30,42,82,.70));
+  -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: 0 24px 60px -16px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.22);
+  animation: toastIn .45s cubic-bezier(.2,.9,.3,1.1);
+}
+@keyframes toastIn { from { opacity: 0; transform: translateY(-14px) scale(.97); } to { opacity: 1; transform: none; } }
+
+.pl-files img { border-radius: 10px; }
+.lnk { transition: opacity .2s; } .lnk:hover { opacity: .75; }
+
+/* fallbacks */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: rgba(255,255,255,.92); --glass-2: rgba(255,255,255,.85); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glass: rgba(20,30,48,.94); --glass-2: rgba(26,38,60,.90); } }
+  :root[data-theme="dark"] { --glass: rgba(20,30,48,.94); --glass-2: rgba(26,38,60,.90); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .panel, .day, .plbox, .empty, .pl-empty, .plr, .plc, .plo, .sem, .pl-drop, .board, .toast, .btn.ghost, input, select, textarea { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  :root { --glass: #fff; --glass-2: #F3F6FA; }
+}
+@media (prefers-reduced-motion: reduce) { .day, .btn, .chip span, .range-chip, .toast { transition: none; animation: none; } }
+@media (max-width: 640px) { :root { --r: 18px; } .panel, .plbox { -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); } }
+
+body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); padding-bottom: max(56px, calc(env(safe-area-inset-bottom, 0px) + 28px)); }
+</style>
+
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Weekly timetable</p>
+      <h1>Class Timetable</h1>
+    </div>
+    <p class="note" id="modeNote"></p>
+  </header>
+
+  <section id="board" class="board" aria-label="Next class"></section>
+
+  <details class="plbox" id="plannerBox">
+    <summary>
+      <h2 id="plH">Course planner</h2>
+      <span class="tag">New</span>
+      <span class="hint" style="flex:1 1 240px">Upload course schedules and get a clash-free timetable that fits your preferences.</span>
+    </summary>
+    <div class="pl-body">
+      <section class="pl-step" aria-labelledby="pl1">
+        <div><p class="eyebrow">Step 1</p><h3 class="pl-h" id="pl1">Add the schedules</h3></div>
+        <p class="hint">Upload pictures or screenshots of the course schedules you were given, a text or CSV file, or paste the text. The page reads them and lists each course with the groups you can choose from. For a PDF, take screenshots of its pages.</p>
+        <div class="pl-drop" id="plDrop">
+          <span class="filebtn"><input type="file" id="plFile" class="vh" accept="image/*,.txt,.csv,.tsv,.md" multiple><label for="plFile" class="btn ghost">Choose pictures or files</label></span>
+          <span class="hint">or drop them here</span>
+        </div>
+        <div id="plFiles"></div>
+        <label class="f" for="plPaste">Or paste schedule text (optional)
+          <textarea id="plPaste" rows="4" placeholder="STAT 111  Group A  Mon 08:00-09:30  NNB 201"></textarea>
+        </label>
+        <div class="row">
+          <button type="button" class="btn" id="plReadBtn" data-pa="read">Read my schedules</button>
+          <p class="msg" id="plMsg" role="status"></p>
+        </div>
+        <p class="hint" id="plNote"></p>
+      </section>
+
+      <section class="pl-step" aria-labelledby="pl2">
+        <div><p class="eyebrow">Step 2</p><h3 class="pl-h" id="pl2">Check the courses</h3></div>
+        <p class="hint">Reading a picture can slip, so open each course and check the days, times and venues. Tick the courses you are taking. Pin an option if you have already registered for that group.</p>
+        <div id="plCourses"></div>
+        <p class="msg" id="plMsgCourses" role="status"></p>
+      </section>
+
+      <section class="pl-step" aria-labelledby="pl3">
+        <div><p class="eyebrow">Step 3</p><h3 class="pl-h" id="pl3">Your preferences</h3></div>
+        <div class="form-grid">
+          <label class="f" for="pfEarliest">Earliest I want to start
+            <select id="pfEarliest"><option value="">No limit</option><option value="08:00">8:00 AM</option><option value="09:00">9:00 AM</option><option value="10:00">10:00 AM</option><option value="11:00">11:00 AM</option></select>
+          </label>
+          <label class="f" for="pfLatest">Latest I want to finish
+            <select id="pfLatest"><option value="">No limit</option><option value="14:00">2:00 PM</option><option value="15:00">3:00 PM</option><option value="16:00">4:00 PM</option><option value="17:00">5:00 PM</option><option value="18:00">6:00 PM</option><option value="19:00">7:00 PM</option></select>
+          </label>
+          <fieldset class="full">
+            <legend>Days I want free</legend>
+            <div class="chips" id="pfDays"></div>
+          </fieldset>
+          <label class="f" for="pfHours">Most class hours in one day
+            <select id="pfHours"><option value="0">No limit</option><option value="3">3 hours</option><option value="4">4 hours</option><option value="5">5 hours</option><option value="6">6 hours</option><option value="7">7 hours</option></select>
+          </label>
+          <label class="f" for="pfWalk">Walking time between venues
+            <select id="pfWalk"><option value="0">None</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select>
+          </label>
+          <label class="f full" for="pfStyle">What matters most
+            <select id="pfStyle"><option value="compact">Fewest gaps and fewest days on campus</option><option value="morning">Classes in the morning</option><option value="afternoon">Classes in the afternoon</option><option value="spread">Spread evenly across the week</option></select>
+          </label>
+          <label class="f full" for="pfCampus">Campus address for directions
+            <input type="text" id="pfCampus" autocomplete="off" placeholder="University of Ghana, Legon, Accra">
+          </label>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" data-pa="build">Build my timetable</button>
+          <p class="msg" id="plMsg2" role="status"></p>
+        </div>
+      </section>
+
+      <section class="pl-step" aria-labelledby="pl4">
+        <div><p class="eyebrow">Step 4</p><h3 class="pl-h" id="pl4">Pick a timetable</h3></div>
+        <div class="row" id="plModeRow" hidden>
+          <label class="f inline" for="plMode">When I use one
+            <select id="plMode"><option value="replace">Replace my current classes</option><option value="add">Add to my current classes</option></select>
+          </label>
+        </div>
+        <div id="plResults"></div>
+        <p class="msg" id="plMsg3" role="status"></p>
+        <p class="hint">Check the result against your department's official timetable before you register.</p>
+      </section>
+    </div>
+  </details>
+
+  <section class="panel" aria-labelledby="alertsH">
+    <h2 id="alertsH">Pop-up alerts</h2>
+    <div class="row">
+      <label class="switch"><input type="checkbox" id="alertsOn" role="switch"><span class="track" aria-hidden="true"></span><span>Alert me before class</span></label>
+      <label class="f inline" for="leadSel">Lead time
+        <select id="leadSel">
+          <option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option>
+          <option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option>
+        </select>
+      </label>
+      <button type="button" class="btn ghost small" data-act="preview">Preview alert</button>
+    </div>
+    <p class="hint">Alerts pop up while this page is open on your device, with a Directions button. They run only inside the calendar period you pick below, so they stop when the semester ends. The calendar file carries the same reminder for every class in that period, so your phone can alert you even when this page is closed. Times follow your device clock.</p>
+  </section>
+
+  <section class="panel" id="semPanel" aria-labelledby="semH">
+    <h2 id="semH">Semester dates</h2>
+    <p class="hint">Add the estimated start and end of each semester. The calendar file, the alerts and the next-class countdown follow the semester you use. Edit the dates later if your school changes them.</p>
+    <div id="semList"></div>
+    <form id="semForm" novalidate hidden>
+      <div class="form-grid">
+        <label class="f full" for="sName">Semester name (optional)
+          <input type="text" id="sName" autocomplete="off" placeholder="e.g. Semester 1">
+        </label>
+        <label class="f" for="sStart">Estimated start date
+          <input type="date" id="sStart">
+        </label>
+        <label class="f" for="sEnd">Estimated end date
+          <input type="date" id="sEnd">
+        </label>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button type="submit" class="btn" id="sSave">Save semester</button>
+        <button type="button" class="btn ghost" id="sCancel" hidden>Cancel edit</button>
+        <p class="msg" id="semMsg" role="status"></p>
+      </div>
+    </form>
+  </section>
+
+  <section id="weekSection" aria-labelledby="weekH">
+    <div class="section-head"><h2 id="weekH">This week</h2><p class="hint">Repeats every week.</p></div>
+    <div id="week"></div>
+  </section>
+
+  <section class="panel" id="editor" aria-labelledby="editH" hidden>
+    <h2 id="editH">Add a class</h2>
+    <form id="classForm" novalidate>
+      <div class="form-grid">
+        <label class="f full" for="fTitle">Class name
+          <input type="text" id="fTitle" autocomplete="off" placeholder="e.g. Intro to Statistics">
+        </label>
+        <fieldset class="full">
+          <legend>Days it meets</legend>
+          <div class="chips" id="fDays"></div>
+        </fieldset>
+        <label class="f" for="fStart">Starts
+          <input type="time" id="fStart" value="09:00">
+        </label>
+        <label class="f" for="fEnd">Ends
+          <input type="time" id="fEnd" value="10:30">
+        </label>
+        <label class="f" for="fVenue">Venue
+          <input type="text" id="fVenue" autocomplete="off" placeholder="e.g. Science Block, Room 204">
+        </label>
+        <label class="f" for="fAddress">Address or landmark for directions (optional)
+          <input type="text" id="fAddress" autocomplete="off" placeholder="e.g. Main Campus, Legon, Accra">
+        </label>
+        <label class="f full" for="fNotes">Notes (optional)
+          <input type="text" id="fNotes" autocomplete="off" placeholder="Lecturer, what to bring">
+        </label>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button type="submit" class="btn" id="fSave">Save class</button>
+        <button type="button" class="btn ghost" id="fCancel" hidden>Cancel edit</button>
+        <p class="msg" id="formMsg" role="status"></p>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="calH">
+    <h2 id="calH">Calendar for the year</h2>
+    <p class="hint" id="iosHint" hidden><strong>On iPhone:</strong> tap Download, choose Calendar in the share sheet, then tap Add All. If that doesn’t work, copy the calendar text below into a Notes file named timetable.ics and open it.</p>
+    <p class="hint">Download every class as weekly repeating events for the period you choose, each with a reminder and the directions link. Open the file to import it into Google, Apple or Outlook Calendar.</p>
+    <div class="row">
+      <label class="f inline" for="rangeSel">Calendar period <select id="rangeSel"></select></label>
+    </div>
+    <div class="row">
+      <label class="f inline" for="rStart">From <input type="date" id="rStart"></label>
+      <label class="f inline" for="rEnd">To <input type="date" id="rEnd"></label>
+    </div>
+    <div class="row" id="rangeChips"></div>
+    <p class="hint" id="calSummary" aria-live="polite"></p>
+    <div class="row">
+      <button type="button" class="btn" data-act="download">Download calendar (.ics)</button>
+      <p class="msg" id="calMsg" role="status"></p>
+    </div>
+    <div class="fallback" id="fallback" hidden>
+      <p class="hint">This page can't save a .ics file directly on your device. Copy the text below, paste it into a new text file, name the file <strong>timetable.ics</strong>, then open it to import. You can also tap Google Calendar on any class above.</p>
+      <label class="f" for="icsText">Calendar text
+        <textarea id="icsText" rows="8" readonly></textarea>
+      </label>
+      <div class="row"><button type="button" class="btn ghost" data-act="copyics">Copy calendar text</button></div>
+    </div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts" aria-label="Class alerts"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DAYS = [
+    { i: 1, s: 'Mon', l: 'Monday', c: 'MO' }, { i: 2, s: 'Tue', l: 'Tuesday', c: 'TU' },
+    { i: 3, s: 'Wed', l: 'Wednesday', c: 'WE' }, { i: 4, s: 'Thu', l: 'Thursday', c: 'TH' },
+    { i: 5, s: 'Fri', l: 'Friday', c: 'FR' }, { i: 6, s: 'Sat', l: 'Saturday', c: 'SA' },
+    { i: 0, s: 'Sun', l: 'Sunday', c: 'SU' }
+  ];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var PIN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+  var NAV = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>';
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(d) { return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); }
+  function ymdDash(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseDash(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function hhmm(t) { return t.replace(':', ''); }
+  function atTime(date, t) { var p = t.split(':'); return new Date(date.getFullYear(), date.getMonth(), date.getDate(), +p[0], +p[1]); }
+  function fmt12(t) { var p = t.split(':'); var h = +p[0]; var ap = h >= 12 ? 'PM' : 'AM'; h = h % 12; if (h === 0) h = 12; return h + ':' + p[1] + ' ' + ap; }
+  function dayName(i) { for (var k = 0; k < DAYS.length; k++) if (DAYS[k].i === i) return DAYS[k]; return DAYS[0]; }
+
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  };
+
+  var state = { classes: [], sems: [], semSel: null, editingSem: null, pendingSemDel: null, mode: 'loading', canEdit: true, loaded: false, editingId: null, pendingDelete: null };
+  var prefs = Object.assign({ alerts: false, lead: 15 }, LS.get('ct.prefs', {}));
+  var alerted = new Set();
+  state.semSel = prefs.sem || null;
+  var db = null;
+  var boardKey = '';
+
+  /* ---------- helpers ---------- */
+  function normalize(id, d) {
+    var days = Array.isArray(d.days) ? d.days.filter(function (x) { return Number.isInteger(x) && x >= 0 && x <= 6; }) : [];
+    return {
+      id: id, title: String(d.title || 'Untitled class'), days: days,
+      start: /^\d{2}:\d{2}$/.test(d.start || '') ? d.start : '09:00',
+      end: /^\d{2}:\d{2}$/.test(d.end || '') ? d.end : '10:00',
+      venue: String(d.venue || ''), address: String(d.address || ''), notes: String(d.notes || ''),
+      color: Number.isInteger(d.color) ? Math.abs(d.color) % 6 : 0
+    };
+  }
+  function normalizeSem(id, d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(d.end || '')) return null;
+    return { id: id, name: String(d.name || 'Semester'), start: d.start, end: d.end };
+  }
+  function bySemStart(a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; }
+  function weeksBetween(a, b) { return Math.max(1, Math.ceil(((b - a) / 86400000 + 1) / 7)); }
+  function currentSem() { for (var i = 0; i < state.sems.length; i++) if (state.sems[i].id === state.semSel) return state.sems[i]; return null; }
+  function dest(c) { return [c.venue, c.address].filter(Boolean).join(', '); }
+  function dirUrl(c) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest(c)); }
+  function byStart(a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; }
+  function byday(c) { return DAYS.filter(function (d) { return c.days.indexOf(d.i) >= 0; }).map(function (d) { return d.c; }).join(','); }
+  function firstDate(c, start) {
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      if (c.days.indexOf(d.getDay()) >= 0) return d;
+    }
+    return null;
+  }
+  function fmtDate(d) { return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+
+  function defaultRange() {
+    var now = new Date();
+    return { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear() + 1, 11, 31) };
+  }
+  function range() {
+    var def = defaultRange();
+    var s = parseDash($('rStart').value) || def.start;
+    var e = parseDash($('rEnd').value) || def.end;
+    if (e < s) e = def.end < s ? s : def.end;
+    return { start: s, end: e };
+  }
+  function countSessions(r) {
+    var n = 0;
+    state.classes.forEach(function (c) {
+      var d = new Date(r.start.getFullYear(), r.start.getMonth(), r.start.getDate());
+      var guard = 0;
+      while (d <= r.end && guard++ < 1500) {
+        if (c.days.indexOf(d.getDay()) >= 0) n++;
+        d.setDate(d.getDate() + 1);
+      }
+    });
+    return n;
+  }
+
+  /* ---------- calendar output ---------- */
+  function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+  function fold(line) {
+    var out = [];
+    while (line.length > 70) { out.push(line.slice(0, 70)); line = ' ' + line.slice(70); }
+    out.push(line);
+    return out.join('\r\n');
+  }
+  function buildIcs(list, r, lead) {
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    var lines = [];
+    list.forEach(function (c) {
+      if (!c.days.length) return;
+      var first = firstDate(c, r.start);
+      if (!first || first > r.end) return;
+      var d0 = ymd(first);
+      var ev = [
+        'BEGIN:VEVENT',
+        'UID:' + c.id + '@class-timetable',
+        'DTSTAMP:' + stamp,
+        'DTSTART:' + d0 + 'T' + hhmm(c.start) + '00',
+        'DTEND:' + d0 + 'T' + hhmm(c.end) + '00',
+        'RRULE:FREQ=WEEKLY;BYDAY=' + byday(c) + ';UNTIL=' + ymd(r.end) + 'T235959',
+        'SUMMARY:' + icsEsc(c.title),
+        'LOCATION:' + icsEsc(dest(c)),
+        'DESCRIPTION:' + icsEsc((c.notes ? c.notes + '\n' : '') + 'Directions: ' + dirUrl(c)),
+        'BEGIN:VALARM', 'ACTION:DISPLAY',
+        'DESCRIPTION:' + icsEsc(c.title + ' starts in ' + lead + ' minutes'),
+        'TRIGGER:-PT' + lead + 'M',
+        'END:VALARM', 'END:VEVENT'
+      ];
+      ev.forEach(function (l) { lines.push(fold(l)); });
+    });
+    if (!lines.length) return '';
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Class Timetable//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Class Timetable']
+      .concat(lines, ['END:VCALENDAR']).join('\r\n') + '\r\n';
+  }
+  function gcalUrl(c) {
+    var r = range();
+    var first = firstDate(c, r.start);
+    if (!first || first > r.end || !c.days.length) return '';
+    var d0 = ymd(first);
+    var p = new URLSearchParams({
+      action: 'TEMPLATE', text: c.title,
+      dates: d0 + 'T' + hhmm(c.start) + '00/' + d0 + 'T' + hhmm(c.end) + '00',
+      location: dest(c),
+      details: (c.notes ? c.notes + '\n\n' : '') + 'Directions: ' + dirUrl(c),
+      recur: 'RRULE:FREQ=WEEKLY;BYDAY=' + byday(c) + ';UNTIL=' + ymd(r.end)
+    });
+    return 'https://calendar.google.com/calendar/render?' + p.toString();
+  }
+
+  /* ---------- next / current class ---------- */
+  function focusClass() {
+    var now = new Date();
+    var r = range();
+    var cur = null, next = null;
+    state.classes.forEach(function (c) {
+      c.days.forEach(function (d) {
+        var from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (r.start > from) from = new Date(r.start.getFullYear(), r.start.getMonth(), r.start.getDate());
+        for (var k = 0; k < 8; k++) {
+          var day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + k);
+          if (day.getDay() !== d) continue;
+          if (day > r.end) return;
+          var st = atTime(day, c.start), en = atTime(day, c.end);
+          if (en <= now) continue;
+          if (st <= now) { if (!cur || st > cur.start) cur = { cls: c, start: st, end: en, kind: 'now' }; }
+          else if (!next || st < next.start) next = { cls: c, start: st, end: en, kind: 'next' };
+          return;
+        }
+      });
+    });
+    return cur || next;
+  }
+  function fmtDur(ms) {
+    var m = Math.max(0, Math.round(ms / 60000));
+    if (m < 1) return 'less than a minute';
+    if (m < 60) return m + ' min';
+    var h = Math.floor(m / 60); var mm = m % 60;
+    if (h < 24) return h + ' h' + (mm ? ' ' + mm + ' min' : '');
+    var d = Math.floor(h / 24);
+    return d + ' d ' + (h % 24) + ' h';
+  }
+  function countText(f) {
+    var now = new Date();
+    return f.kind === 'now' ? 'Ends in ' + fmtDur(f.end - now) : 'Starts in ' + fmtDur(f.start - now);
+  }
+  function dayLabel(d) {
+    var now = new Date();
+    var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var diff = Math.round((d0 - t0) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Tomorrow';
+    return dayName(d.getDay()).s + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  }
+
+  /* ---------- render ---------- */
+  function renderBoard(force) {
+    var el = $('board');
+    var f = state.loaded ? focusClass() : null;
+    var key = f ? f.kind + f.cls.id + f.start.getTime() + f.cls.title + f.cls.venue + f.cls.start + f.cls.end : (state.loaded ? 'none' : 'loading');
+    if (!force && key === boardKey) {
+      var cd = $('cd'); if (cd && f) cd.textContent = countText(f);
+      return;
+    }
+    boardKey = key;
+    if (!f) {
+      el.innerHTML = '<div class="board-main"><p class="board-label">Next class</p>' +
+        '<h2 class="board-title">' + (state.loaded ? 'No classes yet' : 'Loading your classes') + '</h2>' +
+        '<p class="board-venue">' + (state.loaded ? (state.canEdit ? 'Add your first class below and it shows up here with a countdown.' : 'Nothing has been posted yet.') : 'One moment.') + '</p></div>';
+      return;
+    }
+    var c = f.cls;
+    el.innerHTML =
+      '<div class="board-main">' +
+        '<p class="board-label">' + (f.kind === 'now' ? 'In session' : 'Next class') + '</p>' +
+        '<p class="board-time">' + esc(dayLabel(f.start)) + ' &middot; ' + esc(fmt12(c.start)) + ' &ndash; ' + esc(fmt12(c.end)) + '</p>' +
+        '<h2 class="board-title">' + esc(c.title) + '</h2>' +
+        '<p class="board-venue">' + PIN + '<span>' + esc(dest(c)) + '</span></p>' +
+      '</div>' +
+      '<div class="board-side">' +
+        '<p class="board-count" id="cd">' + esc(countText(f)) + '</p>' +
+        '<a class="btn" href="' + esc(dirUrl(c)) + '" target="_blank" rel="noopener noreferrer">' + NAV + ' Directions</a>' +
+      '</div>';
+  }
+
+  function cardHtml(c) {
+    var k = c.color % 6;
+    var g = gcalUrl(c);
+    var actions = '<a class="lnk" href="' + esc(dirUrl(c)) + '" target="_blank" rel="noopener noreferrer">Directions</a>';
+    if (g) actions += '<a class="lnk" href="' + esc(g) + '" target="_blank" rel="noopener noreferrer">Google Calendar</a>';
+    if (state.canEdit) {
+      actions += '<button type="button" class="lnk" data-act="edit" data-id="' + esc(c.id) + '">Edit</button>';
+      if (state.pendingDelete === c.id) {
+        actions += '<button type="button" class="lnk danger" data-act="delyes" data-id="' + esc(c.id) + '">Confirm delete</button>' +
+                   '<button type="button" class="lnk" data-act="delno">Keep</button>';
+      } else {
+        actions += '<button type="button" class="lnk danger" data-act="del" data-id="' + esc(c.id) + '">Delete</button>';
+      }
+    }
+    return '<article class="cls" style="--k:var(--k' + k + ');--kbg:var(--k' + k + 'bg)">' +
+      '<p class="cls-time">' + esc(fmt12(c.start)) + ' &ndash; ' + esc(fmt12(c.end)) + '</p>' +
+      '<h4 class="cls-title">' + esc(c.title) + '</h4>' +
+      '<p class="cls-venue">' + PIN + '<span>' + esc(dest(c)) + '</span></p>' +
+      (c.notes ? '<p class="cls-notes">' + esc(c.notes) + '</p>' : '') +
+      '<div class="cls-actions">' + actions + '</div></article>';
+  }
+
+  function renderWeek() {
+    var el = $('week');
+    if (!state.loaded) { el.innerHTML = '<p class="hint">Loading your classes&hellip;</p>'; return; }
+    var today = new Date().getDay();
+    var html = '';
+    if (!state.classes.length) {
+      html += '<div class="empty"><p>' + (state.canEdit ? 'Your timetable is empty. Add a class below, or start with three sample classes you can delete later.' : 'No classes have been posted yet.') + '</p>' +
+        (state.canEdit ? '<button type="button" class="btn ghost small" data-act="sample">Add sample classes</button>' : '') + '</div>';
+    }
+    html += '<div class="week">' + DAYS.map(function (d) {
+      var items = state.classes.filter(function (c) { return c.days.indexOf(d.i) >= 0; }).sort(byStart);
+      return '<section class="day' + (d.i === today ? ' is-today' : '') + '" aria-labelledby="d' + d.i + '">' +
+        '<header><h3 id="d' + d.i + '">' + d.l + '</h3>' + (d.i === today ? '<span class="tag">Today</span>' : '') + '</header>' +
+        (items.length ? items.map(cardHtml).join('') : '<p class="free">No classes</p>') + '</section>';
+    }).join('') + '</div>';
+    el.innerHTML = html;
+  }
+
+  function renderNote() {
+    var t = '';
+    if (state.mode === 'db') t = state.canEdit ? 'Changes save to this page automatically.' : 'View only. Only the owner can change this timetable.';
+    else if (state.mode === 'local') t = 'Saved in this browser only. Use the same browser and device to see it again, and download the calendar to keep a copy.';
+    $('modeNote').textContent = t;
+  }
+
+  function renderSummary() {
+    var r = range();
+    var n = state.classes.length;
+    var sem = currentSem();
+    $('calSummary').textContent = n
+      ? (sem ? sem.name + ': ' : '') + n + (n === 1 ? ' class' : ' classes') + ' make ' + countSessions(r) + ' sessions between ' + fmtDate(r.start) + ' and ' + fmtDate(r.end) + '. Each has a reminder ' + prefs.lead + ' minutes before.'
+      : 'Add a class to build your calendar.';
+  }
+
+  /* ---------- semesters ---------- */
+  function applySem() {
+    if (!state.semsReady) return;
+    var ok =state.semSel === 'custom' || state.sems.some(function (s) { return s.id === state.semSel; });
+    if (!ok) {
+      var today = ymdDash(new Date());
+      var cur = state.sems.filter(function (s) { return s.start <= today && today <= s.end; })[0];
+      var up = state.sems.filter(function (s) { return s.start > today; })[0];
+      state.semSel = cur ? cur.id : (up ? up.id : 'custom');
+    }
+    var sel = $('rangeSel');
+    sel.innerHTML = state.sems.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; }).join('') + '<option value="custom">Custom dates</option>';
+    sel.value = state.semSel;
+    var isCustom = state.semSel === 'custom';
+    var sem = currentSem();
+    if (sem) { $('rStart').value = sem.start; $('rEnd').value = sem.end; }
+    $('rStart').disabled = !isCustom; $('rEnd').disabled = !isCustom;
+    $('rangeChips').hidden = !isCustom;
+  }
+  function renderSems() {
+    var el = $('semList');
+    $('semForm').hidden = !(state.loaded && state.canEdit);
+    if (!state.loaded) { el.innerHTML = ''; return; }
+    if (!state.sems.length) {
+      el.innerHTML = '<p class="hint">' + (state.canEdit ? 'No semesters yet. Add one below.' : 'No semester dates have been posted yet.') + '</p>';
+      return;
+    }
+    el.innerHTML = '<div class="sem-list">' + state.sems.map(function (s) {
+      var a = parseDash(s.start), b = parseDash(s.end);
+      var active = state.semSel === s.id;
+      var acts = '';
+      if (!active) acts += '<button type="button" class="lnk" data-act="semuse" data-id="' + esc(s.id) + '">Use for calendar</button>';
+      if (state.canEdit) {
+        acts += '<button type="button" class="lnk" data-act="semedit" data-id="' + esc(s.id) + '">Edit</button>';
+        if (state.pendingSemDel === s.id) {
+          acts += '<button type="button" class="lnk danger" data-act="semyes" data-id="' + esc(s.id) + '">Confirm delete</button><button type="button" class="lnk" data-act="semno">Keep</button>';
+        } else {
+          acts += '<button type="button" class="lnk danger" data-act="semdel" data-id="' + esc(s.id) + '">Delete</button>';
+        }
+      }
+      return '<div class="sem' + (active ? ' active' : '') + '"><div><p class="sem-name">' + esc(s.name) + (active ? '<span class="tag">In use</span>' : '') + '</p>' +
+        '<p class="sem-dates">' + esc(fmtDate(a)) + ' &ndash; ' + esc(fmtDate(b)) + ' &middot; ' + weeksBetween(a, b) + ' weeks</p></div>' +
+        '<div class="sem-actions">' + acts + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function setSemMsg(text, isErr) { var m = $('semMsg'); m.textContent = text || ''; m.className = 'msg' + (isErr ? ' err' : ''); }
+  function resetSemForm() {
+    state.editingSem = null;
+    $('sName').value = ''; $('sStart').value = ''; $('sEnd').value = '';
+    $('sSave').textContent = 'Save semester'; $('sCancel').hidden = true;
+  }
+  function startEditSem(id) {
+    var s = state.sems.find(function (x) { return x.id === id; });
+    if (!s) return;
+    state.editingSem = id;
+    $('sName').value = s.name; $('sStart').value = s.start; $('sEnd').value = s.end;
+    $('sSave').textContent = 'Update semester'; $('sCancel').hidden = false;
+    setSemMsg('');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('semPanel').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    $('sName').focus({ preventScroll: true });
+  }
+  function pickSem(id) {
+    state.semSel = id; prefs.sem = id; LS.set('ct.prefs', prefs);
+    boardKey = '';
+    renderAll();
+  }
+  async function saveSem(s) {
+    if (db) { await db.collection('semesters').doc(s.id).set({ name: s.name, start: s.start, end: s.end }); return; }
+    var i = state.sems.findIndex(function (x) { return x.id === s.id; });
+    if (i >= 0) state.sems[i] = s; else state.sems.push(s);
+    state.sems.sort(bySemStart);
+    LS.set('ct.sems', state.sems);
+    renderAll();
+  }
+  async function removeSem(id) {
+    if (db) { await db.collection('semesters').doc(id).delete(); return; }
+    state.sems = state.sems.filter(function (x) { return x.id !== id; });
+    LS.set('ct.sems', state.sems);
+    renderAll();
+  }
+  async function submitSem(ev) {
+    ev.preventDefault();
+    var name = $('sName').value.trim(), s = $('sStart').value, e = $('sEnd').value;
+    if (!s || !e) return setSemMsg('Pick both dates.', true);
+    if (e <= s) return setSemMsg('The end date must be after the start date.', true);
+    var ex = state.sems.find(function (x) { return x.id === state.editingSem; });
+    var id = ex ? ex.id : (db ? db.collection('semesters').doc().id : 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+    $('sSave').disabled = true;
+    try {
+      await saveSem({ id: id, name: name || 'Semester', start: s, end: e });
+      resetSemForm();
+      setSemMsg(ex ? 'Semester updated.' : 'Semester added and in use.');
+      pickSem(ex ? state.semSel : id);
+    } catch (err) { setSemMsg(writeFailed(err), true); }
+    $('sSave').disabled = false;
+  }
+
+  function renderAll() {
+    renderNote();
+    applySem();
+    renderSems();
+    $('editor').hidden = !(state.loaded && state.canEdit);
+    renderBoard(true);
+    renderWeek();
+    renderSummary();
+    plSync();
+  }
+
+  /* ---------- storage ---------- */
+  function sortedClasses(arr) { return arr.slice(); }
+  async function initStore() {
+    var dbNs = null;
+    if (dbNs) {
+      db = dbNs;
+      state.mode = 'db';
+      try { state.canEdit = userNs ? !!(await userNs.canEdit()) : true; } catch (e) { state.canEdit = true; }
+      try {
+        db.collection('classes').onSnapshot(function (snap) {
+          state.classes = snap.docs.map(function (d) { return normalize(d.id, d.data() || {}); });
+          state.loaded = true;
+          renderAll();
+        }, function () { useLocal(); });
+        db.collection('semesters').onSnapshot(function (snap) {
+          state.sems = snap.docs.map(function (d) { return normalizeSem(d.id, d.data() || {}); }).filter(Boolean).sort(bySemStart);
+          state.semsReady = true;
+          renderAll();
+        }, function () { state.semsReady = true; renderAll(); });
+      } catch (e) { useLocal(); }
+    } else {
+      useLocal();
+    }
+  }
+  function useLocal() {
+    db = null;
+    state.mode = 'local';
+    state.canEdit = true;
+    var raw = LS.get('ct.classes', []);
+    state.classes = Array.isArray(raw) ? raw.map(function (d) { return normalize(String(d.id || Math.random().toString(36).slice(2)), d); }) : [];
+    var rawS = LS.get('ct.sems', []);
+    state.sems = Array.isArray(rawS) ? rawS.map(function (d) { return normalizeSem(String(d.id || ''), d); }).filter(function (s) { return s && s.id; }).sort(bySemStart) : [];
+    state.semsReady = true;
+    state.loaded = true;
+    renderAll();
+  }
+  function stripId(c) { var o = Object.assign({}, c); delete o.id; return o; }
+  async function saveClass(c) {
+    if (db) { await db.collection('classes').doc(c.id).set(stripId(c)); return; }
+    var i = state.classes.findIndex(function (x) { return x.id === c.id; });
+    if (i >= 0) state.classes[i] = c; else state.classes.push(c);
+    LS.set('ct.classes', state.classes);
+    renderAll();
+  }
+  async function removeClass(id) {
+    if (db) { await db.collection('classes').doc(id).delete(); return; }
+    state.classes = state.classes.filter(function (x) { return x.id !== id; });
+    LS.set('ct.classes', state.classes);
+    renderAll();
+  }
+  function newId() {
+    if (db) { try { return db.collection('classes').doc().id; } catch (e) { /* fall through */ } }
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function writeFailed(e) {
+    if (e && e.code === 'invalid_argument' && state.mode === 'db') {
+      state.canEdit = false; renderAll();
+      return 'Only the owner can change this timetable.';
+    }
+    return 'Could not save. Check your connection and try again.';
+  }
+
+  /* ---------- form ---------- */
+  function buildDayChips() {
+    $('fDays').innerHTML = DAYS.map(function (d) {
+      return '<label class="chip"><input type="checkbox" name="day" value="' + d.i + '"><span>' + d.s + '</span></label>';
+    }).join('');
+  }
+  function setMsg(text, isErr) { var m = $('formMsg'); m.textContent = text || ''; m.className = 'msg' + (isErr ? ' err' : ''); }
+  function resetForm() {
+    state.editingId = null;
+    $('fTitle').value = ''; $('fStart').value = '09:00'; $('fEnd').value = '10:30';
+    $('fVenue').value = ''; $('fAddress').value = ''; $('fNotes').value = '';
+    document.querySelectorAll('#fDays input').forEach(function (i) { i.checked = false; });
+    $('editH').textContent = 'Add a class'; $('fSave').textContent = 'Save class'; $('fCancel').hidden = true;
+  }
+  function startEdit(id) {
+    var c = state.classes.find(function (x) { return x.id === id; });
+    if (!c) return;
+    state.editingId = id;
+    $('fTitle').value = c.title; $('fStart').value = c.start; $('fEnd').value = c.end;
+    $('fVenue').value = c.venue; $('fAddress').value = c.address; $('fNotes').value = c.notes;
+    document.querySelectorAll('#fDays input').forEach(function (i) { i.checked = c.days.indexOf(+i.value) >= 0; });
+    $('editH').textContent = 'Edit class'; $('fSave').textContent = 'Update class'; $('fCancel').hidden = false;
+    setMsg('');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('editor').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    $('fTitle').focus({ preventScroll: true });
+  }
+  async function submitForm(ev) {
+    ev.preventDefault();
+    var title = $('fTitle').value.trim();
+    var days = Array.prototype.slice.call(document.querySelectorAll('#fDays input:checked')).map(function (i) { return +i.value; });
+    var start = $('fStart').value, end = $('fEnd').value;
+    var venue = $('fVenue').value.trim();
+    if (!title) return setMsg('Enter the class name.', true);
+    if (!days.length) return setMsg('Pick at least one day.', true);
+    if (!start || !end) return setMsg('Set a start and end time.', true);
+    if (end <= start) return setMsg('The end time must be after the start time.', true);
+    if (!venue) return setMsg('Enter the venue so directions work.', true);
+    var existing = state.classes.find(function (x) { return x.id === state.editingId; });
+    var c = normalize(existing ? existing.id : newId(), {
+      title: title, days: days, start: start, end: end, venue: venue,
+      address: $('fAddress').value.trim(), notes: $('fNotes').value.trim(),
+      color: existing ? existing.color : state.classes.length % 6
+    });
+    $('fSave').disabled = true;
+    try {
+      await saveClass(c);
+      var wasEdit = !!existing;
+      resetForm();
+      setMsg(wasEdit ? 'Class updated.' : 'Class added.');
+    } catch (e) { setMsg(writeFailed(e), true); }
+    $('fSave').disabled = false;
+  }
+  async function addSamples() {
+    var samples = [
+      { title: 'Intro to Statistics', days: [1, 3], start: '09:00', end: '10:30', venue: 'Science Block, Room 204', notes: 'Sample class' },
+      { title: 'Academic Writing', days: [2], start: '13:00', end: '15:00', venue: 'Library Annex, Room 3', notes: 'Sample class' },
+      { title: 'Circuits Lab', days: [4], start: '10:00', end: '12:00', venue: 'Engineering Lab 1', notes: 'Sample class' }
+    ];
+    try {
+      for (var i = 0; i < samples.length; i++) {
+        await saveClass(normalize(newId(), Object.assign({ address: '', color: state.classes.length % 6 }, samples[i], { color: i % 6 })));
+      }
+    } catch (e) { setMsg(writeFailed(e), true); }
+  }
+
+  /* ---------- alerts ---------- */
+  function showAlert(o) {
+    var t = document.createElement('div');
+    t.className = 'toast';
+    t.setAttribute('role', 'alert');
+    t.innerHTML =
+      '<div><p class="toast-kicker">' + (o.preview ? 'Preview &middot; ' : '') + 'Class alert</p>' +
+      '<p class="toast-title">' + esc(o.title) + '</p>' +
+      '<p class="toast-when">' + esc(o.when) + '</p>' +
+      '<p class="toast-venue">' + esc(o.venue) + '</p></div>' +
+      '<div class="toast-actions"><a class="btn small" href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer">' + NAV + ' Directions</a>' +
+      '<button type="button" class="btn ghost small" data-act="dismiss">Dismiss</button></div>';
+    $('toasts').appendChild(t);
+    if (!o.preview) {
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') new Notification(o.title, { body: o.when + ' · ' + o.venue });
+      } catch (e) { /* notifications unavailable here */ }
+    }
+  }
+  function checkAlerts() {
+    if (!prefs.alerts || !state.loaded) return;
+    var now = new Date();
+    var r = range();
+    var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (today0 < r.start || today0 > r.end) return;
+    var lead = prefs.lead * 60000;
+    state.classes.forEach(function (c) {
+      if (c.days.indexOf(now.getDay()) < 0) return;
+      var st = atTime(now, c.start);
+      var key = c.id + '|' + ymd(now) + '|' + c.start + '|' + prefs.lead;
+      if (now >= st - lead && now < st && !alerted.has(key)) {
+        alerted.add(key);
+        var mins = Math.max(1, Math.ceil((st - now) / 60000));
+        showAlert({ title: c.title, when: 'Starts in ' + mins + ' min · ' + fmt12(c.start), venue: dest(c), url: dirUrl(c) });
+      }
+    });
+  }
+  function previewAlert() {
+    var f = state.loaded ? focusClass() : null;
+    if (f) showAlert({ preview: true, title: f.cls.title, when: 'Starts in ' + prefs.lead + ' min · ' + fmt12(f.cls.start), venue: dest(f.cls), url: dirUrl(f.cls) });
+    else showAlert({ preview: true, title: 'Intro to Statistics', when: 'Starts in ' + prefs.lead + ' min · 9:00 AM', venue: 'Science Block, Room 204', url: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('Science Block, Room 204') });
+  }
+  function tick() { renderBoard(false); checkAlerts(); }
+
+  /* ---------- calendar download ---------- */
+  function setCalMsg(t) { $('calMsg').textContent = t || ''; }
+  function isIOS() { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  async function downloadIcs() {
+    var r = range();
+    var text = buildIcs(state.classes, r, prefs.lead);
+    if (!text) { setCalMsg('Add a class first, or widen the date range.'); return; }
+    var name = 'class-timetable-' + ymd(r.start) + '-' + ymd(r.end) + '.ics';
+    var ios = isIOS();
+    var file = null;
+    try { file = new File([text], name, { type: 'text/calendar' }); } catch (e) { file = null; }
+    if (ios && file && navigator.canShare && navigator.share) {
+      try {
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Class timetable' });
+          setCalMsg('In the share sheet choose Calendar, then tap Add All.');
+          $('fallback').hidden = true;
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') { setCalMsg('Download cancelled.'); return; }
+      }
+    }
+    try {
+      var url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+      if (ios) { window.location.href = url; }
+      else {
+        var a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      }
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 60000);
+      setCalMsg(ios ? 'If your iPhone asks, tap Add All. If nothing appears, use the copy option below.' : 'Calendar saved. Open the file to add your classes and reminders.');
+      $('fallback').hidden = !ios;
+      if (ios) { $('icsText').value = text; }
+      return;
+    } catch (e) { /* fall through to copy option */ }
+    $('icsText').value = text;
+    $('fallback').hidden = false;
+    setCalMsg('');
+  }
+  async function copyIcs() {
+    var ta = $('icsText');
+    try { await navigator.clipboard.writeText(ta.value); setCalMsg('Copied. Paste it into a new text file named timetable.ics.'); }
+    catch (e) { ta.focus(); ta.select(); setCalMsg('Text selected. Copy it, then paste into a new file named timetable.ics.'); }
+  }
+  function buildRangeChips() {
+    var y = new Date().getFullYear();
+    var defs = [
+      { l: 'Rest of ' + y, s: function () { var n = new Date(); return [new Date(n.getFullYear(), n.getMonth(), n.getDate()), new Date(y, 11, 31)]; } },
+      { l: 'All of ' + (y + 1), s: function () { return [new Date(y + 1, 0, 1), new Date(y + 1, 11, 31)]; } },
+      { l: 'Today to end of ' + (y + 1), s: function () { var d = defaultRange(); return [d.start, d.end]; } }
+    ];
+    $('rangeChips').innerHTML = defs.map(function (d, i) { return '<button type="button" class="range-chip" data-act="range" data-i="' + i + '">' + esc(d.l) + '</button>'; }).join('');
+    buildRangeChips.defs = defs;
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!b) return;
+    var act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+    if (act === 'edit') startEdit(id);
+    else if (act === 'del') { state.pendingDelete = id; renderWeek(); }
+    else if (act === 'delno') { state.pendingDelete = null; renderWeek(); }
+    else if (act === 'delyes') {
+      state.pendingDelete = null;
+      removeClass(id).then(function () { if (state.editingId === id) resetForm(); }).catch(function (e) { setMsg(writeFailed(e), true); });
+      if (!db) renderWeek();
+    }
+    else if (act === 'sample') addSamples();
+    else if (act === 'preview') previewAlert();
+    else if (act === 'dismiss') { var t = b.closest('.toast'); if (t) t.remove(); }
+    else if (act === 'download') downloadIcs();
+    else if (act === 'copyics') copyIcs();
+    else if (act === 'range') {
+      var pair = buildRangeChips.defs[+b.getAttribute('data-i')].s();
+      $('rStart').value = ymdDash(pair[0]); $('rEnd').value = ymdDash(pair[1]);
+      boardKey = ''; renderBoard(true); renderWeek(); renderSummary();
+    }
+    else if (act === 'semuse') pickSem(id);
+    else if (act === 'semedit') startEditSem(id);
+    else if (act === 'semdel') { state.pendingSemDel = id; renderSems(); }
+    else if (act === 'semno') { state.pendingSemDel = null; renderSems(); }
+    else if (act === 'semyes') {
+      state.pendingSemDel = null;
+      var wasSel = state.semSel === id;
+      removeSem(id).then(function () {
+        if (state.editingSem === id) resetSemForm();
+        if (wasSel) pickSem(null);
+      }).catch(function (e) { setSemMsg(writeFailed(e), true); });
+      renderSems();
+    }
+  });
+
+  /* ---------- course planner ---------- */
+  /* PLANNER-SOLVER-START */
+  var DAY_WORDS = { mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, weds: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6, sun: 0, sunday: 0 };
+  function pl2(n) { return (n < 10 ? '0' : '') + n; }
+  function plDay(v) {
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 6) return v;
+    var k = String(v == null ? '' : v).trim().toLowerCase().replace(/[^a-z]/g, '');
+    return Object.prototype.hasOwnProperty.call(DAY_WORDS, k) ? DAY_WORDS[k] : null;
+  }
+  function plTime(v) {
+    var t = String(v == null ? '' : v).trim().toLowerCase().replace(/\./g, ':');
+    var m = /^(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a|p)?$/.exec(t);
+    if (!m) return null;
+    var h = +m[1], mi = m[2] ? +m[2] : 0, ap = m[3];
+    if (mi > 59 || h > 24) return null;
+    if (ap) { var pm = ap.charAt(0) === 'p'; if (h === 12) h = pm ? 12 : 0; else if (pm) h += 12; }
+    else if (h >= 1 && h <= 6) h += 12;
+    if (h > 23) return null;
+    return pl2(h) + ':' + pl2(mi);
+  }
+  function plMin(t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; }
+  function plCourse(c) {
+    if (!c || typeof c !== 'object') return null;
+    var opts = (Array.isArray(c.options) ? c.options : []).map(function (o, i) {
+      var sess = (Array.isArray(o && o.sessions) ? o.sessions : []).map(function (x) {
+        var d = plDay(x && x.day), st = plTime(x && x.start), en = plTime(x && x.end);
+        if (d == null || !st || !en || en <= st) return null;
+        return { day: d, start: st, end: en, venue: String((x && x.venue) || '').trim().slice(0, 80) };
+      }).filter(Boolean);
+      if (!sess.length) return null;
+      return { id: String(o.id || 'o' + i + Math.random().toString(36).slice(2, 6)), label: String(o.label || 'Option ' + (i + 1)).trim().slice(0, 60), sessions: sess };
+    }).filter(Boolean);
+    var code = String(c.code || '').trim().slice(0, 30), title = String(c.title || '').trim().slice(0, 80);
+    if (!code && !title) return null;
+    var pin = typeof c.pin === 'string' && opts.some(function (o) { return o.id === c.pin; }) ? c.pin : '';
+    return { id: String(c.id || 'k' + Math.random().toString(36).slice(2, 8)), code: code, title: title, take: c.take !== false, pin: pin, options: opts };
+  }
+  function plName(c) { return c.code || c.title || 'A course'; }
+  function plSameVenue(a, b) {
+    var x = (a.venue || '').trim().toLowerCase(), y = (b.venue || '').trim().toLowerCase();
+    return !x || !y || x === y;
+  }
+  function plClash(a, b, walk) {
+    if (a.day !== b.day) return false;
+    var w = plSameVenue(a, b) ? 0 : walk;
+    return plMin(a.start) < plMin(b.end) + w && plMin(b.start) < plMin(a.end) + w;
+  }
+  function plCandidates(c, P) {
+    var list = c.pin ? c.options.filter(function (o) { return o.id === c.pin; }) : c.options;
+    return list.filter(function (o) {
+      return o.sessions.every(function (x) {
+        if (P.daysOff.indexOf(x.day) >= 0) return false;
+        if (P.earliest && x.start < P.earliest) return false;
+        if (P.latest && x.end > P.latest) return false;
+        return true;
+      });
+    });
+  }
+  function plConflict(opt, picked, P) {
+    var i, j;
+    for (i = 0; i < opt.sessions.length; i++) {
+      for (j = 0; j < picked.length; j++) if (plClash(opt.sessions[i], picked[j], P.walk)) return true;
+    }
+    if (P.maxHours) {
+      var tot = {};
+      picked.forEach(function (q) { tot[q.day] = (tot[q.day] || 0) + plMin(q.end) - plMin(q.start); });
+      opt.sessions.forEach(function (q) { tot[q.day] = (tot[q.day] || 0) + plMin(q.end) - plMin(q.start); });
+      for (var d in tot) if (tot[d] > P.maxHours * 60) return true;
+    }
+    return false;
+  }
+  function plSolve(courses, P, cap) {
+    var cands = courses.map(function (c) { return { c: c, list: plCandidates(c, P) }; });
+    var blocked = cands.filter(function (x) { return !x.list.length; }).map(function (x) { return x.c; });
+    if (blocked.length) return { solutions: [], truncated: false, blocked: blocked };
+    cands.sort(function (a, b) { return a.list.length - b.list.length; });
+    var sols = [], nodes = 0, truncated = false, picked = [], choice = [];
+    function rec(i) {
+      if (truncated) return;
+      if (i === cands.length) { sols.push(choice.slice()); if (sols.length >= cap) truncated = true; return; }
+      var x = cands[i];
+      for (var k = 0; k < x.list.length; k++) {
+        if (++nodes > 300000) { truncated = true; return; }
+        var o = x.list[k];
+        if (plConflict(o, picked, P)) continue;
+        var mark = picked.length;
+        o.sessions.forEach(function (q) { picked.push(q); });
+        choice.push({ course: x.c, option: o });
+        rec(i + 1);
+        choice.pop();
+        picked.length = mark;
+        if (truncated) return;
+      }
+    }
+    rec(0);
+    return { solutions: sols, truncated: truncated, blocked: [] };
+  }
+  function plScore(picks, P) {
+    var byDay = {};
+    picks.forEach(function (p) { p.option.sessions.forEach(function (x) { (byDay[x.day] = byDay[x.day] || []).push(x); }); });
+    var days = Object.keys(byDay), gaps = 0, maxDay = 0, morning = 0, afternoon = 0;
+    days.forEach(function (d) {
+      var arr = byDay[d].slice().sort(function (a, b) { return plMin(a.start) - plMin(b.start); });
+      var tot = 0;
+      arr.forEach(function (x, i) {
+        var len = plMin(x.end) - plMin(x.start);
+        tot += len;
+        if (plMin(x.start) < 720) morning += len; else afternoon += len;
+        if (i) { var g = plMin(x.start) - plMin(arr[i - 1].end); if (g > 0) gaps += g; }
+      });
+      if (tot > maxDay) maxDay = tot;
+    });
+    var score = gaps / 60 * 2;
+    if (P.style === 'morning') score += afternoon / 60 * 2 + days.length;
+    else if (P.style === 'afternoon') score += morning / 60 * 2 + days.length;
+    else if (P.style === 'spread') score += maxDay / 60 * 3;
+    else score += days.length * 5 + gaps / 60;
+    return { score: score, stats: { days: days.length, gaps: gaps, maxDay: maxDay, used: days.map(Number) } };
+  }
+  function plDiffer(a, b) {
+    var n = 0;
+    a.picks.forEach(function (p) {
+      var q = b.picks.filter(function (x) { return x.course.id === p.course.id; })[0];
+      if (!q || q.option.id !== p.option.id) n++;
+    });
+    return n;
+  }
+  function plRank(sols, P) {
+    var scored = sols.map(function (ch) { var r = plScore(ch, P); return { picks: ch, score: r.score, stats: r.stats }; });
+    scored.sort(function (a, b) { return a.score - b.score; });
+    var need = Math.min(2, scored.length ? scored[0].picks.length : 1);
+    var chosen = [], i;
+    for (i = 0; i < scored.length && chosen.length < 3; i++) {
+      var c = scored[i];
+      if (chosen.every(function (x) { return plDiffer(x, c) >= need; })) chosen.push(c);
+    }
+    for (i = 0; i < scored.length && chosen.length < 3; i++) if (chosen.indexOf(scored[i]) < 0) chosen.push(scored[i]);
+    return chosen;
+  }
+  var PREF_LABELS = { earliest: 'the earliest start time', latest: 'the latest finish time', daysOff: 'the free days', maxHours: 'the hours-per-day limit', walk: 'the walking time' };
+  function plRelax(P, k) {
+    var Q = Object.assign({}, P);
+    if (k === 'daysOff') Q.daysOff = []; else if (k === 'earliest' || k === 'latest') Q[k] = ''; else Q[k] = 0;
+    return Q;
+  }
+  function plDiagnose(courses, P) {
+    var lines = [], keys = ['earliest', 'latest', 'daysOff', 'maxHours', 'walk'];
+    var active = keys.filter(function (k) { return k === 'daysOff' ? P.daysOff.length : P[k]; });
+    var bad = courses.filter(function (c) { return !plCandidates(c, P).length; });
+    if (bad.length) {
+      bad.forEach(function (c) {
+        var frees = active.filter(function (k) { return plCandidates(c, plRelax(P, k)).length > 0; });
+        lines.push(plName(c) + ' has no option that fits your times' + (frees.length ? '. Relaxing ' + frees.map(function (k) { return PREF_LABELS[k]; }).join(' or ') + ' would give it one.' : '.'));
+      });
+      return lines;
+    }
+    for (var i = 0; i < courses.length; i++) {
+      for (var j = i + 1; j < courses.length; j++) {
+        var A = plCandidates(courses[i], P), B = plCandidates(courses[j], P);
+        var always = A.every(function (a) {
+          return B.every(function (b) {
+            return a.sessions.some(function (x) { return b.sessions.some(function (y) { return plClash(x, y, P.walk); }); });
+          });
+        });
+        if (always) lines.push(plName(courses[i]) + ' and ' + plName(courses[j]) + ' clash in every combination of options.');
+      }
+    }
+    active.forEach(function (k) {
+      if (plSolve(courses, plRelax(P, k), 1).solutions.length) lines.push('Relaxing ' + PREF_LABELS[k] + ' would make a timetable possible.');
+    });
+    if (courses.length > 1) {
+      courses.forEach(function (c) {
+        var rest = courses.filter(function (x) { return x !== c; });
+        if (plSolve(rest, P, 1).solutions.length) lines.push('Leaving out ' + plName(c) + ' would make a timetable possible.');
+      });
+    }
+    return lines;
+  }
+  /* PLANNER-SOLVER-END */
+
+  var PL_DEFAULT = { earliest: '', latest: '', daysOff: [], maxHours: 0, walk: 10, style: 'compact', campus: 'University of Ghana, Legon, Accra' };
+  var PL = { courses: [], prefs: {}, files: [], results: null, busy: false, applying: false, openIds: {}, pendingApply: null, pendingDel: '', applyMode: 'replace', sample: null, ready: false, opened: false };
+  var plThumbs = [];
+
+  function plLoad() {
+    var raw = LS.get('ct.planner', null);
+    PL.courses = raw && Array.isArray(raw.courses) ? raw.courses.map(plCourse).filter(Boolean) : [];
+    PL.prefs = Object.assign({}, PL_DEFAULT, raw && raw.prefs ? raw.prefs : {});
+    if (!Array.isArray(PL.prefs.daysOff)) PL.prefs.daysOff = [];
+  }
+  function plSave() { LS.set('ct.planner', { courses: PL.courses, prefs: PL.prefs }); }
+  function plMsg(id, text, isErr) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (isErr ? ' err' : ''); }
+  function plFind(id) { return PL.courses.filter(function (c) { return c.id === id; })[0]; }
+  function plInvalidate() { if (PL.results) { PL.results = null; PL.pendingApply = null; renderPlResults(); } plMsg('plMsg3', ''); }
+  function fmtMin(m) { var h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; }
+
+  function plReadPrefs() {
+    var P = PL.prefs;
+    P.earliest = $('pfEarliest').value; P.latest = $('pfLatest').value;
+    P.daysOff = Array.prototype.slice.call(document.querySelectorAll('#pfDays input:checked')).map(function (i) { return +i.value; });
+    P.maxHours = +$('pfHours').value || 0; P.walk = +$('pfWalk').value || 0;
+    P.style = $('pfStyle').value; P.campus = $('pfCampus').value.trim();
+  }
+  function plWritePrefs() {
+    var P = PL.prefs;
+    $('pfEarliest').value = P.earliest; $('pfLatest').value = P.latest;
+    $('pfHours').value = String(P.maxHours || 0); $('pfWalk').value = String(P.walk || 0);
+    $('pfStyle').value = P.style; $('pfCampus').value = P.campus;
+    document.querySelectorAll('#pfDays input').forEach(function (i) { i.checked = P.daysOff.indexOf(+i.value) >= 0; });
+  }
+
+  /* files */
+  function plAddFiles(list) {
+    var note = '';
+    Array.prototype.slice.call(list || []).forEach(function (f) {
+      if (PL.files.length >= 8) { note = 'You can add up to 8 files at a time.'; return; }
+      var img = /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(f.name);
+      var txt = /^text\//.test(f.type) || /\.(txt|csv|tsv|md)$/i.test(f.name);
+      if (img || txt) PL.files.push({ file: f, kind: img ? 'image' : 'text' });
+      else note = f.name + ' can’t be read here. Use a picture or screenshot, or a text or CSV file. For a PDF, screenshot its pages.';
+    });
+    plMsg('plMsg', note, !!note);
+    renderPlFiles();
+  }
+  function renderPlFiles() {
+    plThumbs.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* ignore */ } });
+    plThumbs = [];
+    var el = $('plFiles');
+    if (!PL.files.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<ul class="pl-files">' + PL.files.map(function (x, i) {
+      var th = '<span class="pl-doc" aria-hidden="true">TXT</span>';
+      if (x.kind === 'image') { try { var u = URL.createObjectURL(x.file); plThumbs.push(u); th = '<img src="' + u + '" alt="">'; } catch (e) { th = '<span class="pl-doc" aria-hidden="true">IMG</span>'; } }
+      return '<li>' + th + '<span class="pl-fname">' + esc(x.file.name) + '</span><button type="button" class="lnk danger" data-pa="rmfile" data-i="' + i + '">Remove</button></li>';
+    }).join('') + '</ul>';
+  }
+  async function plPrepImage(file) {
+    var bmp = null;
+    try { bmp = await createImageBitmap(file); } catch (e) { bmp = null; }
+    if (!bmp) {
+      bmp = await new Promise(function (res, rej) {
+        var im = new Image(), u = URL.createObjectURL(file);
+        im.onload = function () { URL.revokeObjectURL(u); res(im); };
+        im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('This picture type can’t be opened here. Take a screenshot of it instead.')); };
+        im.src = u;
+      });
+    }
+    var w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+    var sc = Math.min(1, 2000 / Math.max(w, h));
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(h * sc));
+    var cx = cv.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return await new Promise(function (res, rej) { cv.toBlob(function (b) { if (b) res(b); else rej(new Error('Could not prepare the picture.')); }, 'image/jpeg', 0.88); });
+  }
+  function plErrText(e) {
+    var c = e && e.code;
+    if (c === 'rate_limited') return 'Too many requests right now. Wait a minute, then try again.';
+    if (c === 'too_big') return 'Those pictures are too big. Try fewer pictures at a time, or crop them.';
+    if (c === 'not_configured') return 'The picture reader isn’t switched on for this site yet. Add courses by hand in step 2.';
+    if (c === 'unavailable') return 'The picture reader couldn’t be reached. Try again in a moment, or add courses by hand in step 2.';
+    return 'Could not read the schedules' + '. Try a clearer picture or fewer files, or add courses by hand in step 2.';
+  }
+  function plMerge(fresh) {
+    var added = 0;
+    fresh.forEach(function (f) {
+      var key = (f.code + '|' + f.title).toLowerCase();
+      var ex = PL.courses.filter(function (c) { return (c.code + '|' + c.title).toLowerCase() === key; })[0];
+      if (!ex) { PL.courses.push(f); added++; return; }
+      f.options.forEach(function (o) {
+        var sig = JSON.stringify(o.sessions);
+        if (!ex.options.some(function (x) { return JSON.stringify(x.sessions) === sig; })) ex.options.push(o);
+      });
+    });
+    return added;
+  }
+  async function plRead() {
+    if (PL.busy) return;
+    var text = $('plPaste').value.trim();
+    var imgs = PL.files.filter(function (x) { return x.kind === 'image'; });
+    var txts = PL.files.filter(function (x) { return x.kind === 'text'; });
+    if (!imgs.length && !txts.length && !text) { plMsg('plMsg', 'Add a picture, a text file, or paste the schedule text first.', true); return; }
+    PL.busy = true; $('plReadBtn').disabled = true;
+    plMsg('plMsg', 'Reading your schedules. This can take up to a minute.');
+    $('plNote').textContent = '';
+    try {
+      if (imgs.length && typeof PL.sample.limits === 'function') {
+        try { var lim = await PL.sample.limits(); if (lim && lim.images === false) throw { code: 'no_images', message: 'Pictures can’t be read in this view. Paste the schedule text instead.' }; }
+        catch (e) { if (e && e.code === 'no_images') throw e; }
+      }
+      var blobs = [];
+      for (var i = 0; i < imgs.length; i++) blobs.push(await plPrepImage(imgs[i].file));
+      var body = text ? text.slice(0, 40000) : '';
+      for (var j = 0; j < txts.length; j++) body += '\n\n--- ' + txts[j].file.name + ' ---\n' + (await txts[j].file.text()).slice(0, 40000);
+      var opts = { cache: false };
+      if (blobs.length) opts.images = blobs;
+      var out = await PL.sample.json(body, opts);
+      var list = Array.isArray(out) ? out : (out && Array.isArray(out.courses) ? out.courses : []);
+      var fresh = list.map(plCourse).filter(Boolean);
+      if (!fresh.length) { plMsg('plMsg', 'No courses could be read. Try a clearer or closer picture, or paste the text.', true); }
+      else {
+        var added = plMerge(fresh);
+        plSave(); plInvalidate();
+        fresh.forEach(function (f) { var ex = PL.courses.filter(function (c) { return (c.code + '|' + c.title).toLowerCase() === (f.code + '|' + f.title).toLowerCase(); })[0]; if (ex && fresh.length <= 3) PL.openIds[ex.id] = true; });
+        renderPlCourses();
+        plMsg('plMsg', 'Read ' + fresh.length + (fresh.length === 1 ? ' course' : ' courses') + (added < fresh.length ? ' (' + (fresh.length - added) + ' already listed, options merged)' : '') + '. Check them in step 2.');
+        if (out && typeof out.notes === 'string' && out.notes.trim()) $('plNote').textContent = 'Note: ' + out.notes.trim();
+      }
+    } catch (e) {
+      plMsg('plMsg', e && !e.code && e.message ? e.message : plErrText(e), true);
+    }
+    PL.busy = false; $('plReadBtn').disabled = !PL.sample;
+  }
+
+  /* course editor */
+  function dayOptions(sel) { return DAYS.map(function (d) { return '<option value="' + d.i + '"' + (d.i === sel ? ' selected' : '') + '>' + d.s + '</option>'; }).join(''); }
+  function sessHtml(c, o, s, si) {
+    var at = ' data-cid="' + esc(c.id) + '" data-oid="' + esc(o.id) + '" data-si="' + si + '"';
+    return '<div class="pls">' +
+      '<select data-pf="sday"' + at + ' aria-label="Day">' + dayOptions(s.day) + '</select>' +
+      '<input type="time" data-pf="sstart"' + at + ' value="' + esc(s.start) + '" aria-label="Starts">' +
+      '<input type="time" data-pf="send"' + at + ' value="' + esc(s.end) + '" aria-label="Ends">' +
+      '<input type="text" data-pf="svenue"' + at + ' value="' + esc(s.venue) + '" placeholder="Venue, e.g. NNB 201" aria-label="Venue" autocomplete="off">' +
+      '<button type="button" class="lnk danger" data-pa="delsess"' + at + '>Remove</button></div>';
+  }
+  function optHtml(c, o) {
+    var at = ' data-cid="' + esc(c.id) + '" data-oid="' + esc(o.id) + '"';
+    var pinned = c.pin === o.id;
+    return '<div class="plo"><div class="plo-head">' +
+      '<label class="f" for="ol-' + esc(o.id) + '">Option name<input type="text" id="ol-' + esc(o.id) + '" data-pf="olabel"' + at + ' value="' + esc(o.label) + '" autocomplete="off"></label>' +
+      '<div class="btns"><button type="button" class="lnk" data-pa="pin"' + at + '>' + (pinned ? 'Pinned. Unpin' : 'Pin this option') + '</button>' +
+      '<button type="button" class="lnk danger" data-pa="delopt"' + at + '>Remove option</button></div></div>' +
+      o.sessions.map(function (s, si) { return sessHtml(c, o, s, si); }).join('') +
+      '<div><button type="button" class="lnk" data-pa="addsess"' + at + '>Add a session</button></div></div>';
+  }
+  function courseHtml(c) {
+    var at = ' data-cid="' + esc(c.id) + '"';
+    var n = c.options.length;
+    var del = PL.pendingDel === 'c:' + c.id
+      ? '<button type="button" class="lnk danger" data-pa="delcourse"' + at + '>Confirm remove</button><button type="button" class="lnk" data-pa="canceldel">Keep</button>'
+      : '<button type="button" class="lnk danger" data-pa="delcourse"' + at + '>Remove course</button>';
+    return '<details class="plc"' + (PL.openIds[c.id] ? ' open' : '') + ' data-cid="' + esc(c.id) + '"><summary>' +
+      '<label class="plc-take"><input type="checkbox" data-pf="take"' + at + (c.take ? ' checked' : '') + ' aria-label="Taking ' + esc(plName(c)) + '"></label>' +
+      '<span class="plc-name">' + (c.code ? '<strong>' + esc(c.code) + '</strong> ' : '') + esc(c.title) + '</span>' +
+      '<span class="tag">' + n + (n === 1 ? ' option' : ' options') + '</span>' + (c.pin ? '<span class="tag">Pinned</span>' : '') + '</summary>' +
+      '<div class="plc-body"><div class="form-grid">' +
+      '<label class="f" for="cc-' + esc(c.id) + '">Course code<input type="text" id="cc-' + esc(c.id) + '" data-pf="code"' + at + ' value="' + esc(c.code) + '" autocomplete="off"></label>' +
+      '<label class="f" for="ct-' + esc(c.id) + '">Course title<input type="text" id="ct-' + esc(c.id) + '" data-pf="title"' + at + ' value="' + esc(c.title) + '" autocomplete="off"></label></div>' +
+      (n ? c.options.map(function (o) { return optHtml(c, o); }).join('') : '<p class="hint">No schedule yet. Add an option below.</p>') +
+      '<div class="row"><button type="button" class="lnk" data-pa="addopt"' + at + '>Add an option</button>' + del + '</div></div></details>';
+  }
+  function renderPlCourses() {
+    document.querySelectorAll('#plCourses .plc').forEach(function (d) { PL.openIds[d.getAttribute('data-cid')] = d.open; });
+    var el = $('plCourses');
+    if (!PL.courses.length) {
+      el.innerHTML = '<p class="hint">Nothing here yet. Read a schedule above, or <button type="button" class="lnk" data-pa="addcourse">add a course by hand</button>.</p>';
+      return;
+    }
+    var taking = PL.courses.filter(function (c) { return c.take; }).length;
+    el.innerHTML = '<div class="pl-tools"><span class="hint" id="plCount">' + taking + ' of ' + PL.courses.length + ' courses ticked.</span>' +
+      '<button type="button" class="lnk" data-pa="alltake">Tick all</button><button type="button" class="lnk" data-pa="nonetake">Tick none</button></div>' +
+      '<div class="pl-courses">' + PL.courses.map(courseHtml).join('') + '</div>' +
+      '<div class="row"><button type="button" class="btn ghost small" data-pa="addcourse">Add a course</button>' +
+      (PL.pendingDel === 'all'
+        ? '<button type="button" class="lnk danger" data-pa="clearall">Confirm clear all</button><button type="button" class="lnk" data-pa="canceldel">Keep</button>'
+        : '<button type="button" class="lnk danger" data-pa="clearall">Clear all courses</button>') + '</div>';
+  }
+  function plEdit(t, f) {
+    var c = plFind(t.getAttribute('data-cid'));
+    if (!c) return;
+    var o = c.options.filter(function (x) { return x.id === t.getAttribute('data-oid'); })[0];
+    var si = +t.getAttribute('data-si');
+    if (f === 'take') c.take = t.checked;
+    else if (f === 'code') c.code = t.value.trim();
+    else if (f === 'title') c.title = t.value.trim();
+    else if (o && f === 'olabel') o.label = t.value.trim() || 'Option';
+    else if (o && o.sessions[si]) {
+      var s = o.sessions[si];
+      if (f === 'sday') s.day = +t.value;
+      else if (f === 'sstart') s.start = t.value || s.start;
+      else if (f === 'send') s.end = t.value || s.end;
+      else if (f === 'svenue') s.venue = t.value.trim();
+      plMsg('plMsgCourses', s.end <= s.start ? 'In ' + plName(c) + ', the end time must be after the start time.' : '', s.end <= s.start);
+    }
+    plSave(); plInvalidate();
+    var d = t.closest ? t.closest('details.plc') : null;
+    if (d && (f === 'code' || f === 'title')) d.querySelector('.plc-name').innerHTML = (c.code ? '<strong>' + esc(c.code) + '</strong> ' : '') + esc(c.title);
+    if (f === 'take') { var cnt = $('plCount'); if (cnt) cnt.textContent = PL.courses.filter(function (x) { return x.take; }).length + ' of ' + PL.courses.length + ' courses ticked.'; }
+  }
+  function plAction(act, b) {
+    var cid = b.getAttribute('data-cid'), oid = b.getAttribute('data-oid');
+    var c = cid ? plFind(cid) : null;
+    var o = c && oid ? c.options.filter(function (x) { return x.id === oid; })[0] : null;
+    var rid = function () { return Math.random().toString(36).slice(2, 8); };
+    if (act === 'read') return plRead();
+    if (act === 'build') return plBuild();
+    if (act === 'apply') return plApply(+b.getAttribute('data-i'));
+    if (act === 'cancelapply') { PL.pendingApply = null; renderPlResults(); return; }
+    if (act === 'rmfile') { PL.files.splice(+b.getAttribute('data-i'), 1); renderPlFiles(); return; }
+    if (act === 'canceldel') { PL.pendingDel = ''; renderPlCourses(); return; }
+    if (act === 'addcourse') {
+      var nc = plCourse({ id: 'k' + rid(), code: '', title: 'New course', take: true, options: [{ id: 'o' + rid(), label: 'Option 1', sessions: [{ day: 1, start: '08:00', end: '09:30', venue: '' }] }] });
+      PL.courses.push(nc); PL.openIds[nc.id] = true;
+    } else if (act === 'alltake' || act === 'nonetake') {
+      PL.courses.forEach(function (x) { x.take = act === 'alltake'; });
+    } else if (act === 'clearall') {
+      if (PL.pendingDel !== 'all') { PL.pendingDel = 'all'; renderPlCourses(); return; }
+      PL.courses = []; PL.pendingDel = '';
+    } else if (act === 'delcourse' && c) {
+      if (PL.pendingDel !== 'c:' + c.id) { PL.pendingDel = 'c:' + c.id; renderPlCourses(); return; }
+      PL.courses = PL.courses.filter(function (x) { return x !== c; }); PL.pendingDel = '';
+    } else if (act === 'addopt' && c) {
+      c.options.push({ id: 'o' + rid(), label: 'Option ' + (c.options.length + 1), sessions: [{ day: 1, start: '08:00', end: '09:30', venue: '' }] }); PL.openIds[c.id] = true;
+    } else if (act === 'delopt' && c && o) {
+      c.options = c.options.filter(function (x) { return x !== o; }); if (c.pin === o.id) c.pin = '';
+    } else if (act === 'pin' && c && o) {
+      c.pin = c.pin === o.id ? '' : o.id;
+    } else if (act === 'addsess' && c && o) {
+      var last = o.sessions[o.sessions.length - 1];
+      o.sessions.push({ day: last ? last.day : 1, start: last ? last.start : '08:00', end: last ? last.end : '09:30', venue: last ? last.venue : '' });
+    } else if (act === 'delsess' && c && o) {
+      o.sessions.splice(+b.getAttribute('data-si'), 1);
+      if (!o.sessions.length) { c.options = c.options.filter(function (x) { return x !== o; }); if (c.pin === o.id) c.pin = ''; }
+    } else return;
+    if (c) PL.openIds[c.id] = true;
+    plSave(); plInvalidate(); renderPlCourses();
+  }
+
+  /* build, results, apply */
+  function plSolverPrefs() {
+    var P = PL.prefs;
+    return { earliest: P.earliest || '', latest: P.latest || '', daysOff: P.daysOff.slice(), maxHours: P.maxHours || 0, walk: P.walk || 0, style: P.style || 'compact' };
+  }
+  function plBuild() {
+    plReadPrefs(); plSave();
+    var taking = PL.courses.filter(function (c) { return c.take; });
+    if (!taking.length) { plMsg('plMsg2', 'Tick at least one course you are taking in step 2.', true); return; }
+    for (var i = 0; i < taking.length; i++) {
+      var c = taking[i];
+      if (!c.options.length) { plMsg('plMsg2', plName(c) + ' has no schedule yet. Add an option, or untick it.', true); return; }
+      for (var j = 0; j < c.options.length; j++) {
+        if (c.options[j].sessions.some(function (s) { return s.end <= s.start; })) { plMsg('plMsg2', 'In ' + plName(c) + ', an end time is not after its start time. Fix it in step 2.', true); return; }
+      }
+    }
+    var P = plSolverPrefs();
+    var r = plSolve(taking, P, 4000);
+    var res = { options: [], total: r.solutions.length, truncated: r.truncated, lines: [], P: P };
+    if (r.solutions.length) res.options = plRank(r.solutions, P);
+    else if (r.truncated) res.lines = ['The search took too long. Pin some options or untick a few courses, then build again.'];
+    else res.lines = plDiagnose(taking, P);
+    PL.results = res; PL.pendingApply = null;
+    plMsg('plMsg2', res.options.length ? '' : 'No timetable fits yet. See step 4.', !res.options.length);
+    plMsg('plMsg3', '');
+    renderPlResults();
+    var el = $('pl4'); if (el && el.scrollIntoView) { var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+  }
+  function plCardHtml(o, i) {
+    var byDay = {};
+    o.picks.forEach(function (p) {
+      var ci = PL.courses.indexOf(p.course);
+      p.option.sessions.forEach(function (x) { (byDay[x.day] = byDay[x.day] || []).push({ s: x, p: p, k: ci < 0 ? 0 : ci % 6 }); });
+    });
+    var rows = DAYS.filter(function (d) { return byDay[d.i]; }).map(function (d) {
+      var items = byDay[d.i].sort(function (a, b) { return plMin(a.s.start) - plMin(b.s.start); }).map(function (x) {
+        var sub = [x.p.option.label, x.s.venue].filter(Boolean).join(' · ');
+        return '<span class="plr-item" style="--k:var(--k' + x.k + ');--kbg:var(--k' + x.k + 'bg)"><b>' + esc(fmt12(x.s.start)) + ' &ndash; ' + esc(fmt12(x.s.end)) + '</b>' + esc(plName(x.p.course)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
+      }).join('');
+      return '<div class="plr-day"><span class="plr-d">' + d.s + '</span><div class="plr-items">' + items + '</div></div>';
+    }).join('');
+    var free = DAYS.filter(function (d) { return d.i >= 1 && d.i <= 5 && !byDay[d.i]; }).map(function (d) { return d.s; });
+    var st = o.stats;
+    var action;
+    if (!state.canEdit) action = '<p class="hint">Only the owner can change this timetable.</p>';
+    else if (PL.pendingApply === i) action = '<p class="hint">This replaces your ' + state.classes.length + (state.classes.length === 1 ? ' current class.' : ' current classes.') + '</p><div class="row"><button type="button" class="btn" data-pa="apply" data-i="' + i + '"' + (PL.applying ? ' disabled' : '') + '>Yes, replace them</button><button type="button" class="btn ghost" data-pa="cancelapply">Cancel</button></div>';
+    else action = '<div class="row"><button type="button" class="btn" data-pa="apply" data-i="' + i + '"' + (PL.applying ? ' disabled' : '') + '>Use this timetable</button></div>';
+    return '<article class="plr' + (i === 0 ? ' best' : '') + '"><header class="plr-head"><h4>Option ' + 'ABC'.charAt(i) + '</h4>' +
+      (i === 0 ? '<span class="tag">Best match</span>' : '') +
+      '<span class="tag">' + st.days + (st.days === 1 ? ' day' : ' days') + ' on campus</span>' +
+      '<span class="tag">' + (st.gaps ? fmtMin(st.gaps) + ' of gaps' : 'No gaps') + '</span>' +
+      '<span class="tag">Longest day ' + fmtMin(st.maxDay) + '</span></header>' + rows +
+      (free.length ? '<p class="plr-free">Free weekdays: ' + esc(free.join(', ')) + '</p>' : '') + action + '</article>';
+  }
+  function renderPlResults() {
+    var el = $('plResults'), R = PL.results;
+    if (!R) { el.innerHTML = '<p class="hint">Your timetable options appear here after you build.</p>'; return; }
+    if (!R.options.length) {
+      el.innerHTML = '<div class="pl-empty"><p><strong>No timetable fits all of that.</strong></p>' +
+        (R.lines.length ? '<ul>' + R.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '') +
+        '<p class="hint">Change a preference, pin an option or untick a course, then build again.</p></div>';
+      return;
+    }
+    el.innerHTML = '<p class="hint">' + (R.truncated ? 'At least ' : '') + R.total + ' clash-free ' + (R.total === 1 ? 'combination' : 'combinations') + ' found. These are the best ' + R.options.length + (R.truncated ? '. The search stopped early, so pin some options or untick courses to narrow it' : '') + '.</p>' +
+      '<div class="plr-list">' + R.options.map(plCardHtml).join('') + '</div>';
+  }
+  function plToClasses(opt) {
+    var out = [];
+    opt.picks.forEach(function (p) {
+      var groups = {}, ci = PL.courses.indexOf(p.course);
+      p.option.sessions.forEach(function (x) {
+        var k = x.start + '|' + x.end + '|' + x.venue;
+        (groups[k] = groups[k] || { start: x.start, end: x.end, venue: x.venue, days: [] }).days.push(x.day);
+      });
+      Object.keys(groups).forEach(function (k) {
+        var g = groups[k];
+        out.push(normalize(newId(), {
+          title: (p.course.code ? p.course.code + (p.course.title ? ' ' + p.course.title : '') : p.course.title),
+          days: g.days, start: g.start, end: g.end, venue: g.venue, address: PL.prefs.campus || '', notes: p.option.label, color: ci < 0 ? 0 : ci % 6
+        }));
+      });
+    });
+    return out;
+  }
+  async function plApply(i) {
+    var R = PL.results, opt = R && R.options[i];
+    if (!opt || PL.applying) return;
+    if (!state.canEdit) { plMsg('plMsg3', 'Only the owner can change this timetable.', true); return; }
+    var replace = PL.applyMode === 'replace' && state.classes.length > 0;
+    if (replace && PL.pendingApply !== i) { PL.pendingApply = i; renderPlResults(); return; }
+    PL.pendingApply = null; PL.applying = true; renderPlResults();
+    plMsg('plMsg3', 'Saving to your timetable…');
+    try {
+      if (replace) { var old = state.classes.slice(); for (var a = 0; a < old.length; a++) await removeClass(old[a].id); }
+      var items = plToClasses(opt);
+      for (var b = 0; b < items.length; b++) await saveClass(items[b]);
+      plMsg('plMsg3', 'Done. ' + items.length + (items.length === 1 ? ' class is' : ' classes are') + ' in your timetable. Open "This week" to see them, then set your semester dates and alerts.');
+    } catch (e) { plMsg('plMsg3', writeFailed(e), true); }
+    PL.applying = false; renderPlResults();
+  }
+  function plChange(ev) {
+    var t = ev.target, f = t.getAttribute ? t.getAttribute('data-pf') : null;
+    if (f) { plEdit(t, f); return; }
+    if (t.id === 'plMode') { PL.applyMode = t.value; PL.pendingApply = null; renderPlResults(); return; }
+    if ((t.id && t.id.indexOf('pf') === 0) || t.name === 'pfday') { plReadPrefs(); plSave(); plInvalidate(); }
+  }
+  function plSync() {
+    if (!PL.ready) return;
+    $('plModeRow').hidden = !state.classes.length;
+    if (state.loaded && !PL.opened) { PL.opened = true; if (!state.classes.length) $('plannerBox').open = true; }
+    if (PL.results) renderPlResults();
+  }
+
+  /* Schedule reader: sends the pictures to this site's own server function. The Google key lives only on the server. */
+  function blobToB64(b) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { var s = String(r.result || ''); res(s.slice(s.indexOf(',') + 1)); };
+      r.onerror = function () { rej(new Error('Could not prepare the picture.')); };
+      r.readAsDataURL(b);
+    });
+  }
+  function makeReader() {
+    return {
+      json: async function (prompt, opts) {
+        var imgs = [];
+        var blobs = (opts && opts.images) || [];
+        for (var i = 0; i < blobs.length; i++) imgs.push({ mime: blobs[i].type || 'image/jpeg', data: await blobToB64(blobs[i]) });
+        var resp;
+        try {
+          resp = await fetch('/api/read-schedule', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: prompt, images: imgs }) });
+        } catch (e) { throw { code: 'unavailable' }; }
+        if (resp.status === 429) throw { code: 'rate_limited' };
+        if (resp.status === 413) throw { code: 'too_big' };
+        if (resp.status === 503) throw { code: 'not_configured' };
+        if (!resp.ok) throw { code: 'unavailable' };
+        try { return await resp.json(); } catch (e) { throw { code: 'unavailable' }; }
+      }
+    };
+  }
+  async function initPlanner() {
+    plLoad();
+    $('pfDays').innerHTML = DAYS.map(function (d) { return '<label class="chip"><input type="checkbox" name="pfday" value="' + d.i + '"><span>' + d.s + '</span></label>'; }).join('');
+    plWritePrefs();
+    var box = $('plannerBox');
+    box.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-pa]') : null;
+      if (b) plAction(b.getAttribute('data-pa'), b);
+    });
+    box.addEventListener('change', plChange);
+    $('plFile').addEventListener('change', function () { plAddFiles($('plFile').files); $('plFile').value = ''; });
+    var drop = $('plDrop');
+    ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (ev) { ev.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (ev) { ev.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (ev) { if (ev.dataTransfer && ev.dataTransfer.files) plAddFiles(ev.dataTransfer.files); });
+    renderPlFiles(); renderPlCourses(); renderPlResults();
+    PL.ready = true;
+    plSync();
+    PL.sample = makeReader();
+    $('plReadBtn').disabled = false;
+  }
+
+  function init() {
+    buildDayChips();
+    buildRangeChips();
+    var def = defaultRange();
+    $('rStart').value = ymdDash(def.start);
+    $('rEnd').value = ymdDash(def.end);
+    $('alertsOn').checked = !!prefs.alerts;
+    $('leadSel').value = String(prefs.lead);
+    if ($('leadSel').value !== String(prefs.lead)) { prefs.lead = 15; $('leadSel').value = '15'; }
+
+    $('classForm').addEventListener('submit', submitForm);
+    $('fCancel').addEventListener('click', function () { resetForm(); setMsg(''); });
+    $('rStart').addEventListener('change', function () { boardKey = ''; renderBoard(true); renderWeek(); renderSummary(); });
+    $('rEnd').addEventListener('change', function () { boardKey = ''; renderBoard(true); renderWeek(); renderSummary(); });
+    $('rangeSel').addEventListener('change', function () { pickSem($('rangeSel').value); });
+    $('semForm').addEventListener('submit', submitSem);
+    $('sCancel').addEventListener('click', function () { resetSemForm(); setSemMsg(''); });
+    $('leadSel').addEventListener('change', function () {
+      prefs.lead = +$('leadSel').value; LS.set('ct.prefs', prefs); renderSummary();
+    });
+    $('alertsOn').addEventListener('change', function () {
+      prefs.alerts = $('alertsOn').checked; LS.set('ct.prefs', prefs);
+      if (prefs.alerts) {
+        try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* unavailable */ }
+        checkAlerts();
+      }
+    });
+
+    if (isIOS()) $('iosHint').hidden = false;
+    initPlanner();
+    renderAll();
+    initStore();
+    setInterval(tick, 15000);
+  }
+  init();
+})();
+</script>
+</body>
+</html>
