@@ -37,6 +37,12 @@ Until step 3 is done, the page still works. The "Read my schedules" button just 
 | `test/read-schedule.test.mts` | Tests for the function with Google mocked. Run `npm test` (Node 22.6+) |
 | `netlify.toml` | Publish folder, functions folder, security headers |
 
+## Pop-up calendar and alerts
+
+- **Pop-up calendar:** the *Pop-up calendar* button (top right) or the round *Calendar* button (bottom right) opens a frosted-glass calendar window. Drag it anywhere by its top bar with a mouse or finger, flick it and it glides, or focus the grip and use the arrow keys. It remembers where you left it. Dots mark class days, tap a day to see that day's classes, and Esc closes it.
+- **Alerts:** class alerts can be dragged too, and the next alert shows up where you left the last one.
+- If a visitor has "reduce motion" turned on, the gliding and animation are switched off.
+
 ## Notes
 
 - Calendar download on iPhone uses the share sheet (Calendar → Add All). If a particular iPhone browser blocks it, the page offers copy-and-paste text for a `timetable.ics` file.
