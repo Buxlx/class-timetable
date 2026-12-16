@@ -498,6 +498,232 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
 
 @media (max-height: 760px) { .pc-body { max-height: 52vh; gap: 10px; } .pc-d { min-height: 36px; } }
 .pc-body { background: color-mix(in srgb, var(--pc-bg) 60%, transparent); }
+
+/* ===== Watery pickers: the calendar and the clock that open when you tap a date or a time ===== */
+:root {
+  --w-ink: #0A2744; --w-mute: #46698B; --w-aqua: #0E9AD0; --w-aqua-2: #2D7FF0; --w-ring: #0E6FC4;
+  --w-a: rgba(240,253,255,.92); --w-b: rgba(198,233,252,.90); --w-c: rgba(170,207,248,.92);
+  --w-edge: rgba(255,255,255,.85); --w-cell: rgba(255,255,255,.55); --w-cell-h: rgba(255,255,255,.80);
+  --w-hi: rgba(255,255,255,.9); --w-hi-soft: rgba(255,255,255,.6);
+  --w-wave1: rgba(255,255,255,.62); --w-wave2: rgba(80,185,240,.26);
+  --w-d1: rgba(255,255,255,.95); --w-d2: rgba(160,226,252,.85); --w-d3: rgba(80,160,235,.66); --w-d4: rgba(50,120,215,.72);
+  --w-shadow: 0 30px 70px -18px rgba(0,70,140,.50), 0 10px 26px -10px rgba(0,100,180,.38);
+  --w-gloss: 1; --w-caus: .75;
+  --w-bead: linear-gradient(160deg, #1D86DA, #0E4DBE);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --w-ink: #E3F6FF; --w-mute: #8EBBDD; --w-aqua: #5BE0F5; --w-aqua-2: #6FB0FF; --w-ring: #7FE3FF;
+    --w-a: rgba(16,56,94,.93); --w-b: rgba(10,40,82,.93); --w-c: rgba(18,38,96,.94);
+    --w-edge: rgba(150,220,255,.34); --w-cell: rgba(120,200,255,.14); --w-cell-h: rgba(120,200,255,.26);
+    --w-hi: rgba(200,240,255,.30); --w-hi-soft: rgba(255,255,255,.10);
+    --w-wave1: rgba(120,215,255,.20); --w-wave2: rgba(60,150,230,.22);
+    --w-d1: rgba(190,240,255,.40); --w-d2: rgba(60,150,220,.48); --w-d3: rgba(24,90,180,.62); --w-d4: rgba(16,60,150,.72);
+    --w-shadow: 0 34px 80px -20px rgba(0,10,40,.80), 0 12px 28px -10px rgba(0,70,160,.55);
+    --w-gloss: .16; --w-caus: .34;
+  }
+}
+:root[data-theme="dark"] {
+  --w-ink: #E3F6FF; --w-mute: #8EBBDD; --w-aqua: #5BE0F5; --w-aqua-2: #6FB0FF; --w-ring: #7FE3FF;
+  --w-a: rgba(16,56,94,.93); --w-b: rgba(10,40,82,.93); --w-c: rgba(18,38,96,.94);
+  --w-edge: rgba(150,220,255,.34); --w-cell: rgba(120,200,255,.14); --w-cell-h: rgba(120,200,255,.26);
+  --w-hi: rgba(200,240,255,.30); --w-hi-soft: rgba(255,255,255,.10);
+  --w-wave1: rgba(120,215,255,.20); --w-wave2: rgba(60,150,230,.22);
+  --w-d1: rgba(190,240,255,.40); --w-d2: rgba(60,150,220,.48); --w-d3: rgba(24,90,180,.62); --w-d4: rgba(16,60,150,.72);
+  --w-shadow: 0 34px 80px -20px rgba(0,10,40,.80), 0 12px 28px -10px rgba(0,70,160,.55);
+  --w-gloss: .16; --w-caus: .34;
+}
+
+/* ---- the field you tap (looks like the other fields, but it opens the water) ---- */
+.pick {
+  font: inherit; font-size: 16px; font-weight: 400; color: var(--fg); text-align: left; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-width: 0; min-height: 42px; padding: 9px 12px;
+  background: var(--glass-2); border: 1px solid var(--edge-ink); border-radius: 12px;
+  box-shadow: inset 0 1px 3px rgba(20,30,70,.08), inset 0 1px 0 var(--w-hi-soft);
+  transition: border-color .2s, box-shadow .3s, transform .2s, background .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.pick-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pick.empty .pick-v { color: var(--muted); }
+.pick svg { flex: none; color: var(--w-aqua); transition: transform .4s cubic-bezier(.3,1.5,.5,1); }
+.pick:hover { border-color: var(--w-aqua); box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--w-aqua) 85%, transparent), inset 0 1px 0 var(--w-hi-soft); }
+.pick:hover svg { transform: scale(1.14) rotate(-7deg); }
+.pick:active { transform: scale(.985); }
+.pick[aria-expanded="true"] { border-color: var(--w-aqua); background: var(--glass); box-shadow: 0 0 0 4px color-mix(in srgb, var(--w-aqua) 24%, transparent), inset 0 1px 0 var(--w-hi-soft); }
+.pick-native { display: none !important; }
+.f.inline .pick { width: auto; flex: 1 1 auto; }
+.f.inline .pick-date { min-width: 196px; }
+.f.inline .pick-time { min-width: 128px; }
+.pls .pick { padding: 8px 10px; gap: 6px; font-size: 15px; }
+
+/* ---- the water ---- */
+.wtr { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.wtr-scrim { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(120% 80% at 50% 100%, rgba(8,60,120,.42), rgba(6,20,50,.30)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.wtr.sheet-on .wtr-scrim { pointer-events: auto; opacity: 1; animation: wScrim .4s ease both; }
+.wtr-rings { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.wtr-ring { position: absolute; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%; pointer-events: none;
+  border: 2px solid rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(40,150,230,.35), inset 0 0 16px rgba(255,255,255,.45), 0 0 18px rgba(80,200,255,.35); }
+
+.wtr-card { position: fixed; z-index: 2; left: 0; top: 0; width: 324px; max-width: calc(100vw - 16px); pointer-events: auto; color: var(--w-ink); font-family: var(--font-body); }
+.wtr-card.time { width: 304px; }
+.wtr-card:focus { outline: none; }
+.wtr-card.sheet { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); top: auto; bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) + 4px)); width: auto; max-width: 440px; margin: 0 auto; }
+.wtr-shadow { position: absolute; inset: 0; border-radius: 28px; box-shadow: var(--w-shadow); pointer-events: none; }
+.wtr-surf {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 28px;
+  background: linear-gradient(158deg, var(--w-a), var(--w-b) 55%, var(--w-c));
+  border: 1px solid var(--w-edge);
+  -webkit-backdrop-filter: blur(26px) saturate(190%); backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: inset 0 1px 0 var(--w-hi), inset 0 -22px 44px -24px rgba(30,130,230,.40), inset 0 0 0 1px rgba(120,200,255,.16);
+}
+/* light moving through the water, and a soft shine */
+.wtr-surf::before { content: ""; position: absolute; inset: -25%; z-index: 0; pointer-events: none; opacity: var(--w-caus);
+  background:
+    radial-gradient(34% 30% at 24% 30%, rgba(255,255,255,.55), transparent 70%),
+    radial-gradient(30% 26% at 76% 62%, rgba(140,225,255,.45), transparent 70%),
+    radial-gradient(26% 22% at 40% 88%, rgba(255,255,255,.30), transparent 70%);
+  animation: wCaus 16s ease-in-out infinite alternate; }
+.wtr-surf::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: var(--w-gloss);
+  background: linear-gradient(125deg, rgba(255,255,255,.55), rgba(255,255,255,0) 34%); }
+
+/* the surface: two swells sliding past each other */
+.wtr-wave { position: absolute; left: 0; right: 0; top: 0; height: 40px; z-index: 0; pointer-events: none; overflow: hidden; }
+.wtr-wave svg { position: absolute; left: 0; top: 0; width: 200%; height: 100%; animation: wWave 9s linear infinite; will-change: transform; }
+.wtr-wave .w2 { top: 4px; animation-duration: 14s; animation-direction: reverse; }
+.wtr-wave .w1 path { fill: var(--w-wave1); }
+.wtr-wave .w2 path { fill: var(--w-wave2); }
+
+/* bubbles that rise through the water */
+.wtr-bub { position: absolute; bottom: -18px; z-index: 0; pointer-events: none; width: var(--s, 10px); height: var(--s, 10px); border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,.30) 30%, rgba(255,255,255,.06) 64%, transparent 70%);
+  border: 1px solid rgba(255,255,255,.6); box-shadow: inset 0 0 5px rgba(255,255,255,.5);
+  animation: wBub var(--d, 10s) linear var(--dl, 0s) infinite; }
+
+.wtr-body { position: relative; z-index: 1; padding: 28px 16px 16px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+.wtr-card.time .wtr-body { padding-top: 30px; }
+
+/* shared little controls */
+.w-d, .w-m, .w-nav, .w-btn, .t-hm, .t-ap button { position: relative; }
+.w-d, .w-m, .w-nav, .w-btn, .w-title, .t-hm, .t-ap button { font-family: var(--font-body); color: var(--w-ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.w-rip { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; --rs: 4.4;
+  border: 2px solid rgba(255,255,255,.95); box-shadow: 0 0 0 1px rgba(30,130,220,.35), 0 0 10px rgba(80,200,255,.4); animation: wRip .75s ease-out forwards; }
+.w-rip.big { width: 20px; height: 20px; margin: -10px 0 0 -10px; --rs: 11; animation-duration: .9s; }
+.wtr :focus-visible { outline: 2px solid var(--w-ring); outline-offset: 2px; }
+
+/* ---- calendar ---- */
+.w-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.w-nav { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1px solid var(--w-edge); background: var(--w-cell); font-size: 22px; line-height: 1; padding: 0 0 2px; display: inline-grid; place-items: center;
+  box-shadow: inset 0 1px 0 var(--w-hi); transition: transform .25s cubic-bezier(.3,1.5,.5,1), background .2s; }
+.w-nav:active { transform: scale(.9); }
+.w-title { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 10px; border-radius: 14px; border: 0; background: transparent;
+  font-family: var(--font-display); font-weight: 700; font-size: 17px; line-height: 1.2; transition: background .2s; }
+.w-title svg { flex: none; color: var(--w-aqua); transition: transform .3s cubic-bezier(.3,1.5,.5,1); }
+.w-title:hover svg { transform: translateY(2px); }
+.w-wk, .w-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.w-wk { margin-bottom: 4px; }
+.w-wk span { text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--w-mute); }
+.w-d { isolation: isolate; aspect-ratio: 1 / 1; min-height: 38px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid transparent; background: transparent;
+  font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  transition: background .2s, transform .28s cubic-bezier(.3,1.5,.5,1), box-shadow .25s; }
+.w-d.out { color: var(--w-mute); opacity: .6; }
+.w-d.today { box-shadow: inset 0 0 0 2px var(--w-ring); }
+.w-d.sel, .w-d.sel.today {
+  color: #fff; opacity: 1; background: var(--w-bead); border-color: rgba(255,255,255,.55);
+  box-shadow: 0 8px 16px -6px rgba(14,80,200,.65), inset 0 -5px 9px rgba(0,40,140,.4), inset 0 4px 6px rgba(255,255,255,.55);
+  animation: wBlob 5.5s ease-in-out infinite, wPlop .6s cubic-bezier(.3,1.6,.5,1) .22s backwards;
+}
+.w-d.sel::before { content: ""; position: absolute; z-index: -1; left: 20%; top: 11%; width: 36%; height: 24%; border-radius: 50%; background: rgba(255,255,255,.6); transform: rotate(-32deg); filter: blur(.6px); pointer-events: none; }
+.w-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 228px; align-content: stretch; }
+.w-m { font-size: 15px; font-weight: 600; border-radius: 18px; border: 1px solid transparent; background: var(--w-cell); box-shadow: inset 0 1px 0 var(--w-hi);
+  transition: background .2s, transform .28s cubic-bezier(.3,1.5,.5,1); }
+.w-m.today { border-color: var(--w-ring); }
+.w-m.sel { color: #fff; background: var(--w-bead); border-color: rgba(255,255,255,.5); box-shadow: 0 8px 16px -6px rgba(14,80,200,.6), inset 0 -4px 8px rgba(0,40,140,.35), inset 0 3px 5px rgba(255,255,255,.5); }
+.w-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.w-btn { min-height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--w-edge); background: var(--w-cell); font-size: 14px; font-weight: 700;
+  box-shadow: inset 0 1px 0 var(--w-hi); transition: background .2s, transform .25s cubic-bezier(.3,1.5,.5,1); }
+.w-btn.pri { color: #fff; background: var(--w-bead); border-color: rgba(255,255,255,.5); box-shadow: 0 8px 16px -6px rgba(14,80,200,.6), inset 0 -4px 8px rgba(0,40,140,.35), inset 0 3px 5px rgba(255,255,255,.5); }
+.w-btn:active, .w-m:active { transform: scale(.95); }
+@media (hover: hover) {
+  .w-d:hover { background: var(--w-cell-h); transform: scale(1.1); }
+  .w-d.sel:hover { background: var(--w-bead); }
+  .w-nav:hover, .w-btn:hover, .w-m:hover { background: var(--w-cell-h); }
+  .w-m.sel:hover, .w-btn.pri:hover { background: var(--w-bead); filter: brightness(1.08); }
+  .w-title:hover { background: var(--w-cell); }
+}
+
+/* ---- clock ---- */
+.t-head { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 2px; }
+.t-disp { display: flex; align-items: center; gap: 2px; }
+.t-hm { font-family: var(--font-mono); font-weight: 700; font-size: 40px; line-height: 1; padding: 6px 8px; border-radius: 16px; border: 1px solid transparent; background: transparent; font-variant-numeric: tabular-nums;
+  transition: background .25s, color .25s, border-color .25s, transform .25s cubic-bezier(.3,1.5,.5,1); }
+.t-hm.on { background: var(--w-cell); color: var(--w-ring); border-color: var(--w-edge); box-shadow: inset 0 1px 0 var(--w-hi), 0 6px 14px -8px rgba(20,110,200,.6); }
+.t-colon { font-family: var(--font-mono); font-weight: 700; font-size: 36px; line-height: 1; color: var(--w-mute); padding-bottom: 4px; }
+.t-ap { display: flex; flex-direction: column; gap: 4px; }
+.t-ap button { min-width: 48px; min-height: 34px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--w-edge); background: var(--w-cell); font-size: 13px; font-weight: 700; letter-spacing: .04em;
+  box-shadow: inset 0 1px 0 var(--w-hi); transition: background .2s, color .2s, transform .25s cubic-bezier(.3,1.5,.5,1); }
+.t-ap button[aria-pressed="true"] { color: #fff; background: var(--w-bead); border-color: rgba(255,255,255,.5); box-shadow: 0 6px 12px -6px rgba(14,80,200,.6), inset 0 -3px 6px rgba(0,40,140,.35), inset 0 2px 4px rgba(255,255,255,.5); }
+.t-ap button:active, .t-hm:active { transform: scale(.94); }
+
+.t-face { position: relative; width: 232px; height: 232px; margin: 10px auto 4px; border-radius: 50%; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline-offset: 5px; }
+.t-face:focus-visible { outline: 2px solid var(--w-ring); }
+.t-disc { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; border: 1px solid var(--w-edge);
+  background:
+    radial-gradient(circle at 34% 26%, var(--w-d1) 0, rgba(255,255,255,0) 38%),
+    radial-gradient(circle at 50% 58%, var(--w-d2), var(--w-d3) 78%, var(--w-d4));
+  box-shadow: inset 0 -14px 26px -10px rgba(10,80,170,.45), inset 0 10px 18px -8px rgba(255,255,255,.7), 0 12px 24px -12px rgba(10,80,170,.5); }
+.t-disc::after { content: ""; position: absolute; inset: -30%; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 20%, rgba(255,255,255,.34) 28%, transparent 36% 62%, rgba(255,255,255,.20) 72%, transparent 80%);
+  animation: wSpin 22s linear infinite; }
+.t-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.t-n { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: grid; place-items: center; font-family: var(--font-mono); font-weight: 600; font-size: 15px; color: var(--w-ink); pointer-events: none; }
+.t-tick { position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: color-mix(in srgb, var(--w-ink) 40%, transparent); pointer-events: none; }
+.t-hand { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 3; pointer-events: none; transform-origin: 0 0; transition: transform .42s cubic-bezier(.3,1.35,.5,1); }
+.t-hand.drag { transition: none; }
+.t-stem { position: absolute; left: -1px; bottom: 0; width: 2px; height: 86px; border-radius: 2px; background: linear-gradient(to top, rgba(255,255,255,.25), var(--w-aqua-2)); box-shadow: 0 0 8px rgba(40,140,230,.5); }
+.t-drop { position: absolute; left: -19px; bottom: 69px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--font-mono); font-weight: 700; font-size: 15px; line-height: 1;
+  background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.7) 0 9%, rgba(255,255,255,0) 34%), var(--w-bead);
+  box-shadow: 0 8px 16px -6px rgba(10,70,190,.7), inset 0 -4px 8px rgba(0,40,140,.4), inset 0 3px 5px rgba(255,255,255,.55); }
+.t-drop span { display: block; transition: transform .42s cubic-bezier(.3,1.35,.5,1); }
+.t-hand.drag .t-drop span { transition: none; }
+.t-pin { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; z-index: 4; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff, #7CCBFF 55%, #2D7FF0); box-shadow: 0 0 0 4px rgba(255,255,255,.45), 0 3px 8px rgba(10,70,190,.45); }
+.t-hint { text-align: center; font-size: 12.5px; color: var(--w-mute); margin-top: 6px; }
+
+/* motion */
+@keyframes wWave { to { transform: translateX(-50%); } }
+@keyframes wBub { 0% { transform: translateY(0) scale(.5); opacity: 0; } 12% { opacity: .85; } 70% { opacity: .55; } 100% { transform: translateY(-440px) scale(1.08); opacity: 0; } }
+@keyframes wCaus { 0% { transform: translate3d(-6%, -4%, 0) rotate(0deg); } 100% { transform: translate3d(6%, 5%, 0) rotate(14deg); } }
+@keyframes wSpin { to { transform: rotate(360deg); } }
+@keyframes wRip { from { transform: scale(.2); opacity: .9; } to { transform: scale(var(--rs, 4.4)); opacity: 0; } }
+@keyframes wBlob { 0%, 100% { border-radius: 50% 50% 50% 50% / 54% 54% 46% 46%; } 33% { border-radius: 46% 54% 50% 50% / 50% 46% 54% 50%; } 66% { border-radius: 54% 46% 48% 52% / 52% 54% 46% 48%; } }
+@keyframes wPlop { from { transform: scale(.2); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+@keyframes wScrim { from { opacity: 0; } to { opacity: 1; } }
+
+/* phones: a bigger sheet from the bottom */
+@media (max-width: 640px) {
+  .w-d { min-height: 42px; }
+  .w-btn { min-height: 42px; }
+  .w-nav { width: 42px; height: 42px; }
+}
+
+/* fallbacks */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --w-a: #EEFBFF; --w-b: #CBE8FB; --w-c: #B6D5F6; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --w-a: #10385E; --w-b: #0A2852; --w-c: #122660; } }
+  :root[data-theme="dark"] { --w-a: #10385E; --w-b: #0A2852; --w-c: #122660; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .wtr-surf, .wtr-scrim { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  :root { --w-a: #EEFBFF; --w-b: #CBE8FB; --w-c: #B6D5F6; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --w-a: #10385E; --w-b: #0A2852; --w-c: #122660; } }
+  :root[data-theme="dark"] { --w-a: #10385E; --w-b: #0A2852; --w-c: #122660; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wtr-surf::before, .wtr-wave svg, .wtr-bub, .t-disc::after, .w-d.sel, .w-rip, .wtr-scrim { animation: none !important; }
+  .wtr-bub { display: none; }
+  .pick, .pick svg, .w-d, .w-m, .w-nav, .w-btn, .w-title, .w-title svg, .t-hm, .t-ap button, .t-hand, .t-drop span { transition: none !important; }
+}
 </style>
 
 </head>
@@ -1564,6 +1790,438 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     document.addEventListener('change', function () { pcSync(); });
   }
 
+  /* ---------- watery pickers: the calendar and the clock that come out when you tap a date or a time ---------- */
+  var WSEL = 'input[type="date"], input[type="time"]';
+  var wDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  var W = { el: null, card: null, surf: null, body: null, rings: null, open: false, closing: null, input: null, opener: null, kind: '', mode: 'days', view: null, sel: null, fd: null, h: 9, m: 0, pm: false, tmode: 'h', ang: 0, drag: false, marksFor: '' };
+  var W_CAL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  var W_CLK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  var W_CHEV = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var W_WAVE = 'M0 0V22Q100 4 200 22T400 22T600 22T800 22V0Z'; /* one smooth swell every 400 units, so it loops with no seam */
+
+  /* the fields: a real date/time input stays underneath as the value store, a button in front opens the picker */
+  function wText(input) {
+    var v = wDesc.get.call(input), k = input.getAttribute('type');
+    if (!v) return '';
+    if (k === 'date') { var d = parseDash(v); return d ? dayName(d.getDay()).s + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() : ''; }
+    return /^\d{2}:\d{2}$/.test(v) ? fmt12(v) : '';
+  }
+  function wShow(input) {
+    var b = input._wb;
+    if (!b) return;
+    var t = wText(input), k = input.getAttribute('type');
+    b.firstChild.textContent = t || (k === 'date' ? 'Pick a date' : 'Set time');
+    b.classList.toggle('empty', !t);
+    b.setAttribute('aria-label', input._wname + ', ' + (t || 'not set'));
+  }
+  function wName(input) {
+    var n = input.getAttribute('aria-label');
+    if (n) return n;
+    var l = input.id ? document.querySelector('label[for="' + input.id + '"]') : input.closest('label');
+    if (l) {
+      var s = '';
+      for (var i = 0; i < l.childNodes.length; i++) if (l.childNodes[i].nodeType === 3) s += l.childNodes[i].textContent;
+      s = s.replace(/\s+/g, ' ').trim();
+      if (s) return s;
+    }
+    return input.getAttribute('type') === 'date' ? 'Date' : 'Time';
+  }
+  var wUid = 0;
+  function wEnhance(input) {
+    if (input._wdone || !wDesc || !input.parentNode) return;
+    input._wdone = true;
+    var isDate = input.getAttribute('type') === 'date';
+    input._wname = wName(input);
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pick ' + (isDate ? 'pick-date' : 'pick-time');
+    b.id = (input.id || 'wp' + (++wUid)) + 'Pick';
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = '<span class="pick-v"></span>' + (isDate ? W_CAL : W_CLK);
+    input.parentNode.insertBefore(b, input);
+    input.classList.add('pick-native');
+    input.tabIndex = -1;
+    input.setAttribute('aria-hidden', 'true');
+    input._wb = b; b._winput = input;
+    if (input.id) {
+      var ls = document.querySelectorAll('label[for="' + input.id + '"]');
+      for (var i = 0; i < ls.length; i++) ls[i].setAttribute('for', b.id);
+    }
+    Object.defineProperty(input, 'value', {
+      configurable: true, enumerable: true,
+      get: function () { return wDesc.get.call(this); },
+      set: function (v) { wDesc.set.call(this, v); wShow(this); }
+    });
+    wShow(input);
+  }
+
+  /* ---- the water: shell, position, reveal ---- */
+  function wEnsure() {
+    if (W.el) return;
+    var bub = '';
+    [[8, 10, 11, -1], [27, 7, 9, -5], [49, 14, 13, -3], [71, 8, 10, -7], [90, 11, 12, -2]].forEach(function (p) {
+      bub += '<i class="wtr-bub" style="left:' + p[0] + '%;--s:' + p[1] + 'px;--d:' + p[2] + 's;--dl:' + p[3] + 's"></i>';
+    });
+    var el = document.createElement('div');
+    el.className = 'wtr'; el.id = 'wtr'; el.hidden = true;
+    el.innerHTML = '<div class="wtr-scrim"></div><div class="wtr-rings" aria-hidden="true"></div>' +
+      '<div class="wtr-card" id="wtrCard" role="dialog" aria-modal="true" tabindex="-1">' +
+        '<div class="wtr-shadow"></div>' +
+        '<div class="wtr-surf">' +
+          '<div class="wtr-wave" aria-hidden="true"><svg class="w2" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="' + W_WAVE + '"/></svg><svg class="w1" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="' + W_WAVE + '"/></svg></div>' +
+          bub +
+          '<div class="wtr-body" id="wtrBody"></div>' +
+        '</div></div>';
+    document.body.appendChild(el);
+    W.el = el; W.card = el.querySelector('.wtr-card'); W.surf = el.querySelector('.wtr-surf'); W.body = el.querySelector('.wtr-body'); W.rings = el.querySelector('.wtr-rings');
+    el.addEventListener('click', wClick);
+    el.addEventListener('pointerdown', wDown);
+    el.addEventListener('pointermove', wMove);
+    el.addEventListener('pointerup', wUp);
+    el.addEventListener('pointercancel', wUp);
+    el.addEventListener('keydown', wKey);
+  }
+  function wIsSheet() { return !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches); }
+  function wPlace() {
+    if (!W.open) return;
+    if (!W.opener || !W.opener.isConnected) { wClose(false); return; }
+    var c = W.card, sheet = wIsSheet();
+    c.classList.toggle('sheet', sheet);
+    W.el.classList.toggle('sheet-on', sheet);
+    if (sheet) { c.style.left = ''; c.style.top = ''; return; }
+    var a = W.opener.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var w = c.offsetWidth, h = c.offsetHeight, m = 8;
+    var left = Math.min(Math.max(m, a.left), Math.max(m, vw - w - m));
+    var top = a.bottom + 8;
+    if (top + h > vh - m) top = a.top - h - 8;
+    if (top < m) top = Math.max(m, vh - h - m);
+    c.style.left = Math.round(left) + 'px';
+    c.style.top = Math.round(top) + 'px';
+  }
+  function wReveal(x, y) {
+    if (reducedMotion() || !W.surf.animate) return;
+    var r = W.card.getBoundingClientRect();
+    var ox = Math.max(0, Math.min(r.width, x - r.left)), oy = Math.max(0, Math.min(r.height, y - r.top));
+    var R = Math.hypot(Math.max(ox, r.width - ox), Math.max(oy, r.height - oy)) + 8;
+    var sheet = W.card.classList.contains('sheet');
+    W.surf.animate([{ clipPath: 'circle(0px at ' + ox + 'px ' + oy + 'px)' }, { clipPath: 'circle(' + R + 'px at ' + ox + 'px ' + oy + 'px)' }], { duration: 640, easing: 'cubic-bezier(.22,.85,.25,1)' });
+    W.surf.animate([{ opacity: 0, transform: sheet ? 'translateY(26px) scale(.985)' : 'translateY(8px) scale(.93)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2,.9,.3,1.12)' });
+    var sh = W.card.querySelector('.wtr-shadow');
+    if (sh) sh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' });
+    W.body.animate([{ opacity: 0, filter: 'blur(7px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 560, delay: 90, easing: 'ease-out', fill: 'backwards' });
+    W.rings.innerHTML = '';
+    for (var i = 0; i < 3; i++) {
+      var ring = document.createElement('i');
+      ring.className = 'wtr-ring';
+      ring.style.left = x + 'px'; ring.style.top = y + 'px';
+      W.rings.appendChild(ring);
+      ring.animate([{ transform: 'scale(.15)', opacity: .95 }, { transform: 'scale(' + (4.2 + i * 1.1) + ')', opacity: 0 }], { duration: 950 + i * 120, delay: i * 150, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = (function (n) { return function () { if (n.parentNode) n.parentNode.removeChild(n); }; })(ring);
+    }
+  }
+  function wOpen(input, x, y, opener) {
+    wEnsure();
+    wFinish();
+    W.input = input; W.opener = opener; W.kind = input.getAttribute('type');
+    var v = wDesc.get.call(input);
+    if (W.kind === 'date') {
+      var d = parseDash(v);
+      W.sel = d; W.fd = null; W.mode = 'days';
+      var base = d || new Date();
+      W.view = new Date(base.getFullYear(), base.getMonth(), 1);
+    } else {
+      var p = /^(\d{2}):(\d{2})$/.exec(v || '') || ['', '09', '00'];
+      var h24 = Math.min(23, +p[1]);
+      W.pm = h24 >= 12; W.h = h24 % 12 || 12; W.m = Math.min(59, +p[2]); W.tmode = 'h'; W.marksFor = '';
+    }
+    W.open = true;
+    W.card.className = 'wtr-card ' + W.kind;
+    W.card.setAttribute('aria-label', W.kind === 'date' ? 'Choose a date' : 'Choose a time');
+    W.el.hidden = false;
+    wRender(false);
+    wPlace();
+    opener.setAttribute('aria-expanded', 'true');
+    wReveal(x, y);
+    wFocusFirst();
+    document.addEventListener('pointerdown', wOutside, true);
+    window.addEventListener('resize', wPlace);
+    window.addEventListener('scroll', wPlace, true);
+  }
+  function wFinish() {
+    if (W.open) wClose(false);
+    if (W.closing) { try { W.closing.cancel(); } catch (e) { /* ignore */ } W.closing = null; }
+    if (W.surf && W.surf.getAnimations) W.surf.getAnimations().forEach(function (a) { a.cancel(); });
+    if (W.el) { W.el.hidden = true; W.body.innerHTML = ''; W.rings.innerHTML = ''; }
+  }
+  function wClose(restore) {
+    if (!W.open) return;
+    W.open = false; W.drag = false;
+    document.removeEventListener('pointerdown', wOutside, true);
+    window.removeEventListener('resize', wPlace);
+    window.removeEventListener('scroll', wPlace, true);
+    var op = W.opener;
+    if (op) op.setAttribute('aria-expanded', 'false');
+    W.el.classList.remove('sheet-on');
+    var fin = function () { W.closing = null; if (!W.open) { W.el.hidden = true; W.body.innerHTML = ''; W.rings.innerHTML = ''; } };
+    if (reducedMotion() || !W.surf.animate) fin();
+    else {
+      var an = W.surf.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px) scale(.96)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+      W.closing = an; an.onfinish = fin;
+    }
+    if (restore && op && op.isConnected) { try { op.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  function wOutside(ev) {
+    if (!W.open) return;
+    if (W.card.contains(ev.target)) return;
+    if (W.opener && W.opener.contains(ev.target)) return;
+    /* while the water is still spreading out, the part that hasn't appeared yet isn't "outside" - a hurried tap there should do nothing, not close it */
+    var r = W.card.getBoundingClientRect();
+    if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) return;
+    wClose(false);
+  }
+  function wFocusFirst() {
+    var t = W.kind === 'date' ? W.body.querySelector('.w-d[tabindex="0"]') : $('tFace');
+    if (!t) t = W.card;
+    try { t.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  function wCommit(v) {
+    var inp = W.input;
+    if (!inp) return;
+    var old = wDesc.get.call(inp);
+    inp.value = v;
+    if (old !== v) {
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  /* ---- the calendar ---- */
+  function wDateHtml() {
+    var y = W.view.getFullYear(), mo = W.view.getMonth(), now = new Date();
+    var foot = '<div class="w-foot"><button type="button" class="w-btn" data-w="today">Today</button><button type="button" class="w-btn" data-w="cancel">Close</button></div>';
+    if (W.mode === 'months') {
+      var ms = '';
+      for (var i = 0; i < 12; i++) {
+        ms += '<button type="button" class="w-m' + (W.sel && W.sel.getFullYear() === y && W.sel.getMonth() === i ? ' sel' : '') + (now.getFullYear() === y && now.getMonth() === i ? ' today' : '') + '" data-w="month" data-i="' + i + '">' + MONTHS[i] + '</button>';
+      }
+      return '<div class="w-head"><button type="button" class="w-nav" data-w="py" aria-label="Previous year">&#8249;</button>' +
+        '<button type="button" class="w-title" data-w="mode" aria-label="Year ' + y + '. Back to the days">' + y + '</button>' +
+        '<button type="button" class="w-nav" data-w="ny" aria-label="Next year">&#8250;</button></div>' +
+        '<div class="w-months">' + ms + '</div>' + foot;
+    }
+    var off = (new Date(y, mo, 1).getDay() + 6) % 7;
+    var dim = new Date(y, mo + 1, 0).getDate(), cells = Math.ceil((off + dim) / 7) * 7;
+    var gridStart = new Date(y, mo, 1 - off), gridEnd = new Date(y, mo, 1 - off + cells - 1);
+    var fd = W.fd && W.fd >= gridStart && W.fd <= gridEnd ? W.fd : (W.sel && W.sel >= gridStart && W.sel <= gridEnd ? W.sel : (now >= gridStart && now <= gridEnd && now.getMonth() === mo ? sod(now) : new Date(y, mo, 1)));
+    var html = '<div class="w-head"><button type="button" class="w-nav" data-w="prev" aria-label="Previous month">&#8249;</button>' +
+      '<button type="button" class="w-title" data-w="mode" aria-label="' + FULLMONTHS[mo] + ' ' + y + '. Choose a month or year">' + FULLMONTHS[mo] + ' ' + y + W_CHEV + '</button>' +
+      '<button type="button" class="w-nav" data-w="next" aria-label="Next month">&#8250;</button></div>';
+    html += '<div class="w-wk" aria-hidden="true">' + DAYS.map(function (d) { return '<span>' + d.s.charAt(0) + (d.s === 'Tue' || d.s === 'Thu' ? d.s.charAt(1) : '') + '</span>'; }).join('') + '</div>';
+    html += '<div class="w-grid" role="group" aria-label="' + FULLMONTHS[mo] + ' ' + y + '. Arrow keys move between days.">';
+    var today = sod(now);
+    for (var i2 = 0; i2 < cells; i2++) {
+      var d2 = new Date(y, mo, 1 - off + i2);
+      var isSel = W.sel && sameDay(d2, W.sel), isToday = sameDay(d2, today);
+      html += '<button type="button" class="w-d' + (d2.getMonth() !== mo ? ' out' : '') + (isToday ? ' today' : '') + (isSel ? ' sel' : '') + '" data-w="pick" data-d="' + ymdDash(d2) + '" tabindex="' + (sameDay(d2, fd) ? 0 : -1) + '" aria-pressed="' + (isSel ? 'true' : 'false') + '"' + (isToday ? ' aria-current="date"' : '') + ' aria-label="' + dayName(d2.getDay()).l + ' ' + d2.getDate() + ' ' + FULLMONTHS[d2.getMonth()] + ' ' + d2.getFullYear() + '">' + d2.getDate() + '</button>';
+    }
+    return html + '</div>' + foot;
+  }
+
+  /* ---- the clock ---- */
+  function wTimeHtml() {
+    return '<div class="t-head"><div class="t-disp" role="group" aria-label="Time">' +
+        '<button type="button" class="t-hm" id="tH" data-w="tmode" data-m="h"></button><span class="t-colon" aria-hidden="true">:</span>' +
+        '<button type="button" class="t-hm" id="tM" data-w="tmode" data-m="m"></button></div>' +
+      '<div class="t-ap" role="group" aria-label="AM or PM"><button type="button" id="tAM" data-w="ap" data-v="am">AM</button><button type="button" id="tPM" data-w="ap" data-v="pm">PM</button></div></div>' +
+      '<div class="t-face" id="tFace" role="slider" tabindex="0"><div class="t-disc"></div><div class="t-marks" id="tMarks"></div>' +
+        '<div class="t-hand" id="tHand"><i class="t-stem"></i><b class="t-drop"><span id="tDropTxt"></span></b></div><i class="t-pin"></i></div>' +
+      '<p class="t-hint" id="tHint"></p>' +
+      '<div class="w-foot"><button type="button" class="w-btn" data-w="cancel">Cancel</button><button type="button" class="w-btn pri" data-w="ok">OK</button></div>';
+  }
+  function wAngle() { return W.tmode === 'h' ? (W.h % 12) * 30 : W.m * 6; }
+  function wTimeSync(swap) {
+    var f = $('tFace');
+    if (!f) return;
+    $('tH').textContent = pad(W.h); $('tM').textContent = pad(W.m);
+    $('tH').classList.toggle('on', W.tmode === 'h'); $('tM').classList.toggle('on', W.tmode === 'm');
+    $('tH').setAttribute('aria-pressed', W.tmode === 'h' ? 'true' : 'false'); $('tM').setAttribute('aria-pressed', W.tmode === 'm' ? 'true' : 'false');
+    $('tAM').setAttribute('aria-pressed', W.pm ? 'false' : 'true'); $('tPM').setAttribute('aria-pressed', W.pm ? 'true' : 'false');
+    var isH = W.tmode === 'h';
+    f.setAttribute('aria-label', isH ? 'Hour' : 'Minute');
+    f.setAttribute('aria-valuemin', isH ? '1' : '0'); f.setAttribute('aria-valuemax', isH ? '12' : '59');
+    f.setAttribute('aria-valuenow', String(isH ? W.h : W.m));
+    f.setAttribute('aria-valuetext', isH ? W.h + (W.pm ? ' PM' : ' AM') : W.m + ' minutes');
+    $('tHint').textContent = isH ? 'Tap an hour, then the minutes.' : 'Tap or drag to the minutes.';
+    if (W.marksFor !== W.tmode) {
+      W.marksFor = W.tmode;
+      var mk = '', i, a, n;
+      for (i = 0; i < 12; i++) {
+        a = i * 30 * Math.PI / 180;
+        n = isH ? (i === 0 ? 12 : i) : pad(i * 5);
+        mk += '<span class="t-n" style="left:' + (116 + 88 * Math.sin(a)).toFixed(1) + 'px;top:' + (116 - 88 * Math.cos(a)).toFixed(1) + 'px">' + n + '</span>';
+      }
+      if (!isH) {
+        for (i = 0; i < 60; i++) {
+          if (i % 5 === 0) continue;
+          a = i * 6 * Math.PI / 180;
+          mk += '<i class="t-tick" style="left:' + (116 + 107 * Math.sin(a)).toFixed(1) + 'px;top:' + (116 - 107 * Math.cos(a)).toFixed(1) + 'px"></i>';
+        }
+      }
+      $('tMarks').innerHTML = mk;
+      if (swap && !reducedMotion() && $('tMarks').animate) $('tMarks').animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
+    }
+    var a2 = wAngle(), k = Math.round((W.ang - a2) / 360);
+    W.ang = a2 + 360 * k;
+    $('tHand').style.transform = 'rotate(' + W.ang + 'deg)';
+    $('tDropTxt').style.transform = 'rotate(' + (-W.ang) + 'deg)';
+    $('tDropTxt').textContent = isH ? W.h : pad(W.m);
+  }
+  function wFaceVal(ev) {
+    var r = $('tFace').getBoundingClientRect();
+    var dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2);
+    var a = Math.atan2(dx, -dy) * 180 / Math.PI;
+    if (a < 0) a += 360;
+    if (W.tmode === 'h') { var h = Math.round(a / 30) % 12; W.h = h === 0 ? 12 : h; }
+    else W.m = Math.round(a / 6) % 60;
+  }
+  function wApplyTime() { wCommit(pad((W.h % 12) + (W.pm ? 12 : 0)) + ':' + pad(W.m)); }
+
+  /* ---- rendering + events ---- */
+  function wRender(swap) {
+    var ae = document.activeElement, fk = null;
+    if (ae && W.body.contains(ae)) fk = { w: ae.getAttribute('data-w'), d: ae.getAttribute('data-d') };
+    if (W.kind === 'date') {
+      W.body.innerHTML = wDateHtml();
+      if (swap && !reducedMotion()) {
+        var g = W.body.querySelector('.w-grid, .w-months');
+        if (g && g.animate) g.animate([{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
+      }
+      if (fk) {
+        var again = fk.d ? W.body.querySelector('[data-w="' + fk.w + '"][data-d="' + fk.d + '"]') : W.body.querySelector('[data-w="' + fk.w + '"]');
+        if (again) again.focus({ preventScroll: true });
+      }
+    } else {
+      W.body.innerHTML = wTimeHtml();
+      W.marksFor = '';
+      var f = $('tFace');
+      W.ang = wAngle();
+      wTimeSync(false);
+      f.addEventListener('keydown', wFaceKey);
+    }
+    wPlace();
+  }
+  function wClick(ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-w]') : null;
+    if (!b || !W.open) return;
+    var a = b.getAttribute('data-w');
+    if (a === 'pick') { wCommit(b.getAttribute('data-d')); wClose(true); }
+    else if (a === 'prev') { W.view = new Date(W.view.getFullYear(), W.view.getMonth() - 1, 1); W.fd = null; wRender(true); }
+    else if (a === 'next') { W.view = new Date(W.view.getFullYear(), W.view.getMonth() + 1, 1); W.fd = null; wRender(true); }
+    else if (a === 'py') { W.view = new Date(W.view.getFullYear() - 1, W.view.getMonth(), 1); wRender(true); }
+    else if (a === 'ny') { W.view = new Date(W.view.getFullYear() + 1, W.view.getMonth(), 1); wRender(true); }
+    else if (a === 'mode') { W.mode = W.mode === 'days' ? 'months' : 'days'; wRender(true); }
+    else if (a === 'month') { W.view = new Date(W.view.getFullYear(), +b.getAttribute('data-i'), 1); W.mode = 'days'; W.fd = null; wRender(true); }
+    else if (a === 'today') { wCommit(ymdDash(new Date())); wClose(true); }
+    else if (a === 'cancel') wClose(true);
+    else if (a === 'ok') { wApplyTime(); wClose(true); }
+    else if (a === 'tmode') { W.tmode = b.getAttribute('data-m'); wTimeSync(true); }
+    else if (a === 'ap') { W.pm = b.getAttribute('data-v') === 'pm'; wTimeSync(false); }
+  }
+  function wDown(ev) {
+    var t = ev.target.closest ? ev.target.closest('.w-d, .w-m, .w-nav, .w-btn, .t-hm, .t-ap button') : null;
+    if (t && !reducedMotion()) {
+      var r = t.getBoundingClientRect(), s = document.createElement('span');
+      s.className = 'w-rip'; s.style.left = (ev.clientX - r.left) + 'px'; s.style.top = (ev.clientY - r.top) + 'px';
+      t.appendChild(s);
+      setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 800);
+    }
+    var f = ev.target.closest ? ev.target.closest('#tFace') : null;
+    if (f && W.kind === 'time') {
+      W.drag = true;
+      try { f.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+      $('tHand').classList.add('drag');
+      wFaceVal(ev); wTimeSync(false);
+      if (!reducedMotion()) wSplash(ev);
+    }
+  }
+  function wSplash(ev) {
+    var f = $('tFace'), r = f.getBoundingClientRect(), s = document.createElement('i');
+    s.className = 'w-rip big'; s.style.left = (ev.clientX - r.left) + 'px'; s.style.top = (ev.clientY - r.top) + 'px';
+    f.appendChild(s);
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 900);
+  }
+  function wMove(ev) { if (W.drag && W.kind === 'time') { wFaceVal(ev); wTimeSync(false); } }
+  function wUp() {
+    if (!W.drag) return;
+    W.drag = false;
+    var h = $('tHand');
+    if (h) h.classList.remove('drag');
+    if (W.tmode === 'h') setTimeout(function () { if (W.open && W.kind === 'time' && W.tmode === 'h') { W.tmode = 'm'; wTimeSync(true); } }, 240);
+  }
+  function wFaceKey(ev) {
+    var isH = W.tmode === 'h', d = 0;
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') d = 1;
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') d = -1;
+    else if (ev.key === 'PageUp') d = isH ? 3 : 5;
+    else if (ev.key === 'PageDown') d = isH ? -3 : -5;
+    else if (ev.key === 'Home') { if (isH) W.h = 12; else W.m = 0; wTimeSync(false); ev.preventDefault(); return; }
+    else if (ev.key === 'End') { if (isH) W.h = 11; else W.m = 59; wTimeSync(false); ev.preventDefault(); return; }
+    else if (ev.key === 'Enter') { ev.preventDefault(); if (isH) { W.tmode = 'm'; wTimeSync(true); } else { wApplyTime(); wClose(true); } return; }
+    else return;
+    ev.preventDefault();
+    if (isH) W.h = ((W.h - 1 + d) % 12 + 12) % 12 + 1; else W.m = ((W.m + d) % 60 + 60) % 60;
+    wTimeSync(false);
+  }
+  function wKey(ev) {
+    if (!W.open) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); wClose(true); return; }
+    if (ev.key === 'Tab') {
+      var list = Array.prototype.filter.call(W.card.querySelectorAll('button, [tabindex="0"]'), function (n) { return n.tabIndex >= 0 && !n.disabled; });
+      if (!list.length) return;
+      var first = list[0], last = list[list.length - 1];
+      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+      return;
+    }
+    var cell = ev.target.closest ? ev.target.closest('.w-d') : null;
+    if (cell && W.kind === 'date') {
+      var cur = parseDash(cell.getAttribute('data-d')), nd = null;
+      if (!cur) return;
+      var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
+      if (step !== undefined) nd = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + step);
+      else if (ev.key === 'PageUp') nd = new Date(cur.getFullYear(), cur.getMonth() - (ev.shiftKey ? 12 : 1), cur.getDate());
+      else if (ev.key === 'PageDown') nd = new Date(cur.getFullYear(), cur.getMonth() + (ev.shiftKey ? 12 : 1), cur.getDate());
+      if (!nd) return;
+      ev.preventDefault();
+      W.fd = nd;
+      W.view = new Date(nd.getFullYear(), nd.getMonth(), 1);
+      wRender(false);
+      var nb = W.body.querySelector('[data-d="' + ymdDash(nd) + '"]');
+      if (nb) nb.focus({ preventScroll: true });
+    }
+  }
+  function initWater() {
+    if (!wDesc || !window.MutationObserver) return;
+    document.querySelectorAll(WSEL).forEach(wEnhance);
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        m.addedNodes.forEach(function (n) {
+          if (n.nodeType !== 1) return;
+          if (n.matches && n.matches(WSEL)) wEnhance(n);
+          if (n.querySelectorAll) n.querySelectorAll(WSEL).forEach(wEnhance);
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('.pick') : null;
+      if (!b || !b._winput) return;
+      ev.preventDefault();
+      if (W.open && W.opener === b) { wClose(true); return; }
+      var r = b.getBoundingClientRect(), kb = ev.detail === 0 || (!ev.clientX && !ev.clientY); /* keyboard, or a tap on the label text */
+      wOpen(b._winput, kb ? r.left + r.width / 2 : ev.clientX, kb ? r.top + r.height / 2 : ev.clientY, b);
+    });
+  }
+
   /* ---------- calendar download ---------- */
   function setCalMsg(t) { $('calMsg').textContent = t || ''; }
   function isIOS() { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -2249,6 +2907,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   }
 
   function init() {
+    initWater();
     buildDayChips();
     buildRangeChips();
     var def = defaultRange();

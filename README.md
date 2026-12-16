@@ -43,6 +43,16 @@ Until step 3 is done, the page still works. The "Read my schedules" button just 
 - **Alerts:** class alerts can be dragged too, and the next alert shows up where you left the last one.
 - If a visitor has "reduce motion" turned on, the gliding and animation are switched off.
 
+## Watery date and time pickers
+
+Every date field (semester start and end, calendar period) and every time field (class start and end, and the session times in the course planner) opens its own water-themed picker instead of the browser's plain one. The browser's pickers can't be styled, so these are built into the page.
+
+- **Calendar:** aqua glass with a moving wave along the top, rising bubbles, and rings that spread out from where you tapped. The chosen day is a glossy droplet. Tap the month name to jump to a month or year.
+- **Clock:** a watery dial. Tap or drag the hand to an hour, it moves on to the minutes by itself, then choose AM or PM and press OK.
+- **Phones:** the picker slides up from the bottom as a sheet with big touch targets. On larger screens it opens next to the field.
+- **Keyboard:** arrow keys, PageUp/PageDown and Enter work in both, and Esc closes. Both are labelled for screen readers.
+- A real date or time input stays hidden under each button and keeps the value, so the rest of the page reacts exactly as before. With "reduce motion" on, the animation is switched off.
+
 ## Notes
 
 - Calendar download on iPhone uses the share sheet (Calendar → Add All). If a particular iPhone browser blocks it, the page offers copy-and-paste text for a `timetable.ics` file.
