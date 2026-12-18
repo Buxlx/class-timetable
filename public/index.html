@@ -510,6 +510,8 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   --w-shadow: 0 30px 70px -18px rgba(0,70,140,.50), 0 10px 26px -10px rgba(0,100,180,.38);
   --w-gloss: 1; --w-caus: .75;
   --w-bead: linear-gradient(160deg, #1D86DA, #0E4DBE);
+  --w-pool-o: .42; --w-pool-back: #9fdcf8; --w-pool-1: #5cc0f2; --w-pool-2: #2f95e6; --w-pool-3: #2b6fd6;
+  --w-foam: rgba(255,255,255,.98); --w-glint: .55;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -521,6 +523,8 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     --w-d1: rgba(190,240,255,.40); --w-d2: rgba(60,150,220,.48); --w-d3: rgba(24,90,180,.62); --w-d4: rgba(16,60,150,.72);
     --w-shadow: 0 34px 80px -20px rgba(0,10,40,.80), 0 12px 28px -10px rgba(0,70,160,.55);
     --w-gloss: .16; --w-caus: .34;
+    --w-pool-o: .52; --w-pool-back: #2a8fc4; --w-pool-1: #2297d4; --w-pool-2: #1a6dc2; --w-pool-3: #1a4ea8;
+    --w-foam: rgba(190,240,255,.85); --w-glint: .24;
   }
 }
 :root[data-theme="dark"] {
@@ -532,6 +536,8 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   --w-d1: rgba(190,240,255,.40); --w-d2: rgba(60,150,220,.48); --w-d3: rgba(24,90,180,.62); --w-d4: rgba(16,60,150,.72);
   --w-shadow: 0 34px 80px -20px rgba(0,10,40,.80), 0 12px 28px -10px rgba(0,70,160,.55);
   --w-gloss: .16; --w-caus: .34;
+  --w-pool-o: .52; --w-pool-back: #2a8fc4; --w-pool-1: #2297d4; --w-pool-2: #1a6dc2; --w-pool-3: #1a4ea8;
+  --w-foam: rgba(190,240,255,.85); --w-glint: .24;
 }
 
 /* ---- the field you tap (looks like the other fields, but it opens the water) ---- */
@@ -599,6 +605,44 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,.30) 30%, rgba(255,255,255,.06) 64%, transparent 70%);
   border: 1px solid rgba(255,255,255,.6); box-shadow: inset 0 0 5px rgba(255,255,255,.5);
   animation: wBub var(--d, 10s) linear var(--dl, 0s) infinite; }
+
+/* ---- water that moves with the phone ---- */
+.wtr-bubs { position: absolute; inset: 0; z-index: 0; pointer-events: none; transform-origin: 50% 50%; }
+.wtr-bub.burst { animation: none; opacity: 0; }
+.wtr-pool { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .7s ease; will-change: transform; }
+.wtr.tilt-on .wtr-pool { opacity: 1; }
+.wtr-pool-fill { opacity: var(--w-pool-o); }
+.wtr-crest { position: absolute; left: -700px; top: -30px; width: 1400px; height: 120px; transform-origin: 50% 30px; transform: scaleY(var(--amp, 1)); pointer-events: none; }
+.wtr-crest svg { position: absolute; left: 0; top: 0; display: block; overflow: hidden; animation: wPool 6.5s linear infinite; will-change: transform; }
+.wtr-crest.cb svg { animation: wPoolB 9.5s linear infinite reverse; }
+.wtr-crest.cb path { fill: var(--w-pool-back); }
+.wtr-crest.cf path { fill: var(--w-pool-1); }
+.wtr-pool-foam .wtr-crest.cf path { fill: none; stroke: var(--w-foam); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.wtr-pool-body { position: absolute; left: -700px; top: 30px; width: 1400px; height: 720px; background: linear-gradient(to bottom, var(--w-pool-1), var(--w-pool-2) 42%, var(--w-pool-3)); }
+.wtr-glint { position: absolute; left: -8%; top: -30%; width: 44%; height: 160%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .7s ease;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5) 46%, rgba(255,255,255,.14) 64%, rgba(255,255,255,0));
+  transform: rotate(18deg); translate: calc(var(--wx, 0) * 150px) calc(var(--wy, 0) * 40px); }
+.wtr.tilt-on .wtr-glint { opacity: var(--w-glint); }
+.wtr.tilt-on .wtr-surf::before { translate: calc(var(--wx, 0) * -22px) calc(var(--wy, 0) * -22px); }
+
+/* the little switch between the buttons, only there on a phone that has motion sensors */
+.w-tilt { position: relative; display: none; width: 38px; height: 38px; flex: none; padding: 0; place-items: center; border-radius: 50%; border: 1px solid var(--w-edge); background: var(--w-cell); color: var(--w-ink);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; box-shadow: inset 0 1px 0 var(--w-hi); transition: background .2s, color .2s, transform .25s cubic-bezier(.3,1.5,.5,1); }
+.wtr.has-motion .w-tilt { display: inline-grid; }
+.w-tilt svg { display: block; }
+.w-tilt .x { display: none; }
+.w-tilt[aria-pressed="false"] { color: var(--w-mute); }
+.w-tilt[aria-pressed="false"] .x { display: inline; }
+.w-tilt[aria-pressed="true"] { color: #fff; background: var(--w-bead); border-color: rgba(255,255,255,.5); box-shadow: 0 6px 12px -6px rgba(14,80,200,.6), inset 0 -3px 6px rgba(0,40,140,.35), inset 0 2px 4px rgba(255,255,255,.5); }
+.w-tilt:active { transform: scale(.9); }
+@media (hover: hover) { .w-tilt[aria-pressed="false"]:hover { background: var(--w-cell-h); } .w-tilt[aria-pressed="true"]:hover { filter: brightness(1.08); } }
+
+/* a short message that floats above the water, then goes */
+.wtr-note { position: absolute; left: 50%; bottom: calc(100% + 10px); z-index: 3; width: max-content; max-width: min(320px, calc(100vw - 32px)); padding: 8px 14px; border-radius: 18px; text-align: center; font-size: 13px; line-height: 1.3; font-weight: 600;
+  color: var(--w-ink); background: var(--w-a); border: 1px solid var(--w-edge); box-shadow: var(--w-shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  opacity: 0; transform: translate(-50%, 6px); pointer-events: none; transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.3,1.2); }
+.wtr-note.show { opacity: 1; transform: translate(-50%, 0); }
+.wtr-note.below { bottom: auto; top: calc(100% + 10px); }
 
 .wtr-body { position: relative; z-index: 1; padding: 28px 16px 16px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
 .wtr-card.time .wtr-body { padding-top: 30px; }
@@ -699,12 +743,15 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
 @keyframes wBlob { 0%, 100% { border-radius: 50% 50% 50% 50% / 54% 54% 46% 46%; } 33% { border-radius: 46% 54% 50% 50% / 50% 46% 54% 50%; } 66% { border-radius: 54% 46% 48% 52% / 52% 54% 46% 48%; } }
 @keyframes wPlop { from { transform: scale(.2); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
 @keyframes wScrim { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wPool { to { transform: translateX(-160px); } }
+@keyframes wPoolB { to { transform: translateX(-200px); } }
 
 /* phones: a bigger sheet from the bottom */
 @media (max-width: 640px) {
   .w-d { min-height: 42px; }
   .w-btn { min-height: 42px; }
   .w-nav { width: 42px; height: 42px; }
+  .w-tilt { width: 42px; height: 42px; }
 }
 
 /* fallbacks */
@@ -720,7 +767,8 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   :root[data-theme="dark"] { --w-a: #10385E; --w-b: #0A2852; --w-c: #122660; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wtr-surf::before, .wtr-wave svg, .wtr-bub, .t-disc::after, .w-d.sel, .w-rip, .wtr-scrim { animation: none !important; }
+  .wtr-surf::before, .wtr-wave svg, .wtr-crest svg, .wtr-bub, .t-disc::after, .w-d.sel, .w-rip, .wtr-scrim { animation: none !important; }
+  .wtr-pool, .wtr-glint, .w-tilt, .wtr-note { display: none !important; }
   .wtr-bub { display: none; }
   .pick, .pick svg, .w-d, .w-m, .w-nav, .w-btn, .w-title, .w-title svg, .t-hm, .t-ap button, .t-hand, .t-drop span { transition: none !important; }
 }
@@ -1793,10 +1841,11 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   /* ---------- watery pickers: the calendar and the clock that come out when you tap a date or a time ---------- */
   var WSEL = 'input[type="date"], input[type="time"]';
   var wDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-  var W = { el: null, card: null, surf: null, body: null, rings: null, open: false, closing: null, input: null, opener: null, kind: '', mode: 'days', view: null, sel: null, fd: null, h: 9, m: 0, pm: false, tmode: 'h', ang: 0, drag: false, marksFor: '' };
+  var W = { el: null, card: null, surf: null, body: null, rings: null, pool: null, bubs: null, note: null, open: false, closing: null, input: null, opener: null, kind: '', mode: 'days', view: null, sel: null, fd: null, h: 9, m: 0, pm: false, tmode: 'h', ang: 0, drag: false, marksFor: '' };
   var W_CAL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
   var W_CLK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   var W_CHEV = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var W_TILT = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="3" transform="rotate(-20 12 12)"/><path d="M8.6 14.6c1.1-1.1 2.2-1.1 3.4 0s2.3 1.1 3.4 0"/><path class="x" d="M3.5 3.5l17 17"/></svg>';
   var W_WAVE = 'M0 0V22Q100 4 200 22T400 22T600 22T800 22V0Z'; /* one smooth swell every 400 units, so it loops with no seam */
 
   /* the fields: a real date/time input stays underneath as the value store, a button in front opens the picker */
@@ -1870,18 +1919,25 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
         '<div class="wtr-shadow"></div>' +
         '<div class="wtr-surf">' +
           '<div class="wtr-wave" aria-hidden="true"><svg class="w2" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="' + W_WAVE + '"/></svg><svg class="w1" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="' + W_WAVE + '"/></svg></div>' +
-          bub +
+          '<div class="wtr-pool" aria-hidden="true">' + wmPoolHtml() + '</div>' +
+          '<div class="wtr-bubs" aria-hidden="true">' + bub + '</div>' +
+          '<i class="wtr-glint" aria-hidden="true"></i>' +
           '<div class="wtr-body" id="wtrBody"></div>' +
-        '</div></div>';
+        '</div>' +
+        '<div class="wtr-note" id="wtrNote" role="status" aria-live="polite"></div>' +
+      '</div>';
     document.body.appendChild(el);
-    W.el = el; W.card = el.querySelector('.wtr-card'); W.surf = el.querySelector('.wtr-surf'); W.body = el.querySelector('.wtr-body'); W.rings = el.querySelector('.wtr-rings');
+    W.el = el; W.card = el.querySelector('.wtr-card'); W.surf = el.querySelector('.wtr-surf'); W.body = el.querySelector('.wtr-body'); W.rings = el.querySelector('.wtr-rings'); W.pool = el.querySelector('.wtr-pool'); W.bubs = el.querySelector('.wtr-bubs'); W.note = el.querySelector('.wtr-note');
     el.addEventListener('click', wClick);
     el.addEventListener('pointerdown', wDown);
     el.addEventListener('pointermove', wMove);
     el.addEventListener('pointerup', wUp);
     el.addEventListener('pointercancel', wUp);
     el.addEventListener('keydown', wKey);
+    W.surf.addEventListener('scroll', wNoScroll);
   }
+  /* older browsers only: "hidden" can still be scrolled by focus or scrollIntoView, which would slide the whole picker out of its frame */
+  function wNoScroll() { if (W.surf.scrollTop || W.surf.scrollLeft) { W.surf.scrollTop = 0; W.surf.scrollLeft = 0; } }
   function wIsSheet() { return !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches); }
   function wPlace() {
     if (!W.open) return;
@@ -1911,12 +1967,17 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     if (sh) sh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' });
     W.body.animate([{ opacity: 0, filter: 'blur(7px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 560, delay: 90, easing: 'ease-out', fill: 'backwards' });
     W.rings.innerHTML = '';
-    for (var i = 0; i < 3; i++) {
+    wRings(x, y, 3, 0);
+  }
+  function wRings(x, y, n, d0, host) {
+    host = host || W.rings;
+    if (!host || !W.surf || !W.surf.animate) return;
+    for (var i = 0; i < n; i++) {
       var ring = document.createElement('i');
       ring.className = 'wtr-ring';
       ring.style.left = x + 'px'; ring.style.top = y + 'px';
-      W.rings.appendChild(ring);
-      ring.animate([{ transform: 'scale(.15)', opacity: .95 }, { transform: 'scale(' + (4.2 + i * 1.1) + ')', opacity: 0 }], { duration: 950 + i * 120, delay: i * 150, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = (function (n) { return function () { if (n.parentNode) n.parentNode.removeChild(n); }; })(ring);
+      host.appendChild(ring);
+      ring.animate([{ transform: 'scale(.15)', opacity: .95 }, { transform: 'scale(' + (4.2 + i * 1.1) + ')', opacity: 0 }], { duration: 950 + i * 120, delay: (d0 || 0) + i * 150, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = (function (el) { return function () { if (el.parentNode) el.parentNode.removeChild(el); }; })(ring);
     }
   }
   function wOpen(input, x, y, opener) {
@@ -1938,6 +1999,8 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     W.card.className = 'wtr-card ' + W.kind;
     W.card.setAttribute('aria-label', W.kind === 'date' ? 'Choose a date' : 'Choose a time');
     W.el.hidden = false;
+    wmUi();
+    wmStart();
     wRender(false);
     wPlace();
     opener.setAttribute('aria-expanded', 'true');
@@ -1951,18 +2014,19 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     if (W.open) wClose(false);
     if (W.closing) { try { W.closing.cancel(); } catch (e) { /* ignore */ } W.closing = null; }
     if (W.surf && W.surf.getAnimations) W.surf.getAnimations().forEach(function (a) { a.cancel(); });
-    if (W.el) { W.el.hidden = true; W.body.innerHTML = ''; W.rings.innerHTML = ''; }
+    if (W.el) { W.el.hidden = true; W.body.innerHTML = ''; W.rings.innerHTML = ''; wmReset(); }
   }
   function wClose(restore) {
     if (!W.open) return;
     W.open = false; W.drag = false;
+    wmStop();
     document.removeEventListener('pointerdown', wOutside, true);
     window.removeEventListener('resize', wPlace);
     window.removeEventListener('scroll', wPlace, true);
     var op = W.opener;
     if (op) op.setAttribute('aria-expanded', 'false');
     W.el.classList.remove('sheet-on');
-    var fin = function () { W.closing = null; if (!W.open) { W.el.hidden = true; W.body.innerHTML = ''; W.rings.innerHTML = ''; } };
+    var fin = function () { W.closing = null; if (!W.open) { W.el.hidden = true; W.body.innerHTML = ''; W.rings.innerHTML = ''; wmReset(); } };
     if (reducedMotion() || !W.surf.animate) fin();
     else {
       var an = W.surf.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px) scale(.96)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
@@ -1998,7 +2062,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   /* ---- the calendar ---- */
   function wDateHtml() {
     var y = W.view.getFullYear(), mo = W.view.getMonth(), now = new Date();
-    var foot = '<div class="w-foot"><button type="button" class="w-btn" data-w="today">Today</button><button type="button" class="w-btn" data-w="cancel">Close</button></div>';
+    var foot = '<div class="w-foot"><button type="button" class="w-btn" data-w="today">Today</button>' + wTilt() + '<button type="button" class="w-btn" data-w="cancel">Close</button></div>';
     if (W.mode === 'months') {
       var ms = '';
       for (var i = 0; i < 12; i++) {
@@ -2036,7 +2100,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
       '<div class="t-face" id="tFace" role="slider" tabindex="0"><div class="t-disc"></div><div class="t-marks" id="tMarks"></div>' +
         '<div class="t-hand" id="tHand"><i class="t-stem"></i><b class="t-drop"><span id="tDropTxt"></span></b></div><i class="t-pin"></i></div>' +
       '<p class="t-hint" id="tHint"></p>' +
-      '<div class="w-foot"><button type="button" class="w-btn" data-w="cancel">Cancel</button><button type="button" class="w-btn pri" data-w="ok">OK</button></div>';
+      '<div class="w-foot"><button type="button" class="w-btn" data-w="cancel">Cancel</button>' + wTilt() + '<button type="button" class="w-btn pri" data-w="ok">OK</button></div>';
   }
   function wAngle() { return W.tmode === 'h' ? (W.h % 12) * 30 : W.m * 6; }
   function wTimeSync(swap) {
@@ -2126,9 +2190,10 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     else if (a === 'ok') { wApplyTime(); wClose(true); }
     else if (a === 'tmode') { W.tmode = b.getAttribute('data-m'); wTimeSync(true); }
     else if (a === 'ap') { W.pm = b.getAttribute('data-v') === 'pm'; wTimeSync(false); }
+    else if (a === 'tilt') wmToggle();
   }
   function wDown(ev) {
-    var t = ev.target.closest ? ev.target.closest('.w-d, .w-m, .w-nav, .w-btn, .t-hm, .t-ap button') : null;
+    var t = ev.target.closest ? ev.target.closest('.w-d, .w-m, .w-nav, .w-btn, .w-tilt, .t-hm, .t-ap button') : null;
     if (t && !reducedMotion()) {
       var r = t.getBoundingClientRect(), s = document.createElement('span');
       s.className = 'w-rip'; s.style.left = (ev.clientX - r.left) + 'px'; s.style.top = (ev.clientY - r.top) + 'px';
@@ -2176,7 +2241,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     if (!W.open) return;
     if (ev.key === 'Escape') { ev.preventDefault(); wClose(true); return; }
     if (ev.key === 'Tab') {
-      var list = Array.prototype.filter.call(W.card.querySelectorAll('button, [tabindex="0"]'), function (n) { return n.tabIndex >= 0 && !n.disabled; });
+      var list = Array.prototype.filter.call(W.card.querySelectorAll('button, [tabindex="0"]'), function (n) { return n.tabIndex >= 0 && !n.disabled && (n.offsetWidth || n.offsetHeight || n.getClientRects().length); });
       if (!list.length) return;
       var first = list[0], last = list[list.length - 1];
       if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
@@ -2200,8 +2265,299 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
       if (nb) nb.focus({ preventScroll: true });
     }
   }
+  /* ---- phone motion: the water leans with gravity when you tilt the phone, and splashes when you shake it ---- */
+  var WM_FILL = 0.34;                        /* how much of the card the water fills, as a share of its area */
+  var WM_TAU = Math.PI * 2, WM_D2R = Math.PI / 180;
+  var WM = {
+    api: false, ask: false, pref: true, perm: '', seen: false, none: false, hinted: false,    /* what this phone can do, and what the person chose */
+    on: false, live: false, shown: false, raf: 0, t: 0, wait: 0, noteT: 0, state: '',          /* running right now? */
+    gx: 0, gy: 1, lx: 0, ly: 1,                                                                /* which way is down on the screen: now, and slowly averaged */
+    rot: 0, rotV: 0, bob: 0, bobV: 0, amp: 1, kick: 0, dir: 1, splashT: 0, lvl: 0,                     /* the water itself */
+    ax: null, ay: 0, az: 0                                                                     /* slow average of the accelerometer, for phones with no separate "movement" reading */
+  };
+  var WM_CX = [0, 0, 0, 0], WM_CY = [0, 0, 0, 0], WM_PX = [0, 0, 0, 0, 0, 0, 0, 0], WM_PY = [0, 0, 0, 0, 0, 0, 0, 0];
+
+  function wmSmooth(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  /* how far the screen has been turned from the phone's natural position (the sensors always report in the natural position) */
+  function wmAngle() {
+    var o = window.screen && window.screen.orientation;
+    if (o && typeof o.angle === 'number') return o.angle;
+    return typeof window.orientation === 'number' ? window.orientation : 0;
+  }
+  function wmState(s) { WM.state = s; if (W.el) W.el.setAttribute('data-motion', s); }
+  function wmUi() {
+    if (!W.el) return;
+    W.el.classList.toggle('has-motion', !!(WM.api && !reducedMotion() && WM.seen));
+    var bs = W.el.querySelectorAll('.w-tilt');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', WM.pref ? 'true' : 'false');
+  }
+  function wTilt() {
+    return '<button type="button" class="w-tilt" data-w="tilt" aria-pressed="' + (WM.pref ? 'true' : 'false') + '" aria-label="Water moves with your phone" title="Water moves with your phone">' + W_TILT + '</button>';
+  }
+  function wmInit() {
+    var DOE = window.DeviceOrientationEvent;
+    WM.api = !!DOE;
+    WM.ask = !!DOE && typeof DOE.requestPermission === 'function';     /* iPhones need a yes first; newer Chrome has the same call but shares motion anyway */
+    WM.perm = WM.ask ? '' : 'granted';
+    WM.pref = LS.get('ct.motion', 'on') !== 'off';
+    WM.seen = LS.get('ct.motionSeen', '') === 'yes';
+    WM.hinted = LS.get('ct.motionHint', '') === 'yes';
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { if (WM.raf) { cancelAnimationFrame(WM.raf); WM.raf = 0; } }
+      else if (WM.on && W.open && !WM.raf && (WM.live || WM.seen)) { WM.t = 0; WM.raf = requestAnimationFrame(wmFrame); }
+    });
+  }
+
+  /* start listening to the phone while a picker is open */
+  function wmStart() {
+    if (WM.on) return;
+    if (!WM.api) { wmState('none'); return; }
+    if (!WM.pref) { wmState('off'); return; }
+    if (reducedMotion()) { wmState('reduced'); return; }
+    if (WM.none) { wmState('none'); return; }
+    if (WM.perm === 'denied') { wmState('denied'); return; }
+    WM.rot = 0; WM.rotV = 0; WM.bob = 0; WM.bobV = 0; WM.amp = 1; WM.kick = 0; WM.t = 0; WM.shown = false; WM.ax = null;
+    WM.lx = WM.gx; WM.ly = WM.gy;
+    WM.on = true;
+    wmListen();                                        /* listen first: most phones just start sending */
+    if (WM.ask && WM.perm !== 'granted') wmAsk(); else wmWatch();
+  }
+  /* iPhones only share their motion once you say yes, and the question has to be asked right here, inside your tap */
+  function wmAsk() {
+    var ask = null, ask2 = null;
+    try { ask = window.DeviceOrientationEvent.requestPermission(); } catch (e) { ask = null; }
+    try { if (window.DeviceMotionEvent && typeof window.DeviceMotionEvent.requestPermission === 'function') ask2 = window.DeviceMotionEvent.requestPermission(); } catch (e2) { ask2 = null; }
+    if (ask2 && ask2.catch) ask2.catch(function () { /* tilting still works, shaking just won't splash */ });
+    if (!ask || !ask.then) { wmWatch(); return; }
+    wmState('asking');
+    ask.then(function (r) {
+      if (r === 'granted') {
+        WM.perm = 'granted';
+        if (WM.on && W.open) { if (!WM.live) { wmUnlisten(); wmListen(); } wmWatch(); }    /* some phones only start sending once access is given */
+      } else if (r === 'denied') {
+        WM.perm = 'denied';
+        if (WM.on && W.open) wmDenied();
+      } else if (WM.on && W.open) wmWatch();           /* "not asked yet" and the like: if the phone sends anything, we hear it */
+    }, function () { if (WM.on && W.open) wmWatch(); });
+  }
+  function wmListen() {
+    WM.live = false; WM.shown = false;
+    window.addEventListener('deviceorientation', wmOri);
+    window.addEventListener('devicemotion', wmMot);
+    if (WM.state !== 'asking') wmState('waiting');
+    if (WM.seen && !WM.raf) { WM.t = 0; WM.raf = requestAnimationFrame(wmFrame); }
+  }
+  function wmUnlisten() {
+    window.removeEventListener('deviceorientation', wmOri);
+    window.removeEventListener('devicemotion', wmMot);
+  }
+  /* a computer, or a phone that keeps its motion to itself, sends nothing (or a reading full of blanks) - then the water simply stays as it was */
+  function wmWatch() {
+    clearTimeout(WM.wait);
+    if (WM.state === 'asking') wmState('waiting');
+    WM.wait = setTimeout(function () {
+      if (!WM.on || WM.live || WM.seen) return;
+      WM.none = true; wmStop(); wmState('none'); wmUi();
+    }, 1600);
+  }
+  function wmStop() {
+    WM.on = false; WM.live = false;
+    clearTimeout(WM.wait);
+    if (WM.raf) { cancelAnimationFrame(WM.raf); WM.raf = 0; }
+    wmUnlisten();
+  }
+  function wmDenied() {
+    wmStop(); wmState('denied');
+    var framed = false;
+    try { framed = window.top !== window.self; } catch (e) { framed = true; }
+    wmNote(framed ? 'This page can\u2019t read your phone\u2019s motion from in here. Open it on its own page to use it.' : 'Motion access was declined. Reload the page and tap Allow to try again.', 4800);
+  }
+
+  /* the phone tells us how it is tilted; work out which way is down on the screen */
+  function wmOri(ev) {
+    if (ev.beta == null || ev.gamma == null) return;
+    var b = ev.beta * WM_D2R, g = ev.gamma * WM_D2R, a = wmAngle() * WM_D2R;
+    var px = Math.sin(g) * Math.cos(b), py = Math.sin(b);       /* down, as seen on the screen of a phone held the natural way up */
+    var c = Math.cos(a), s = Math.sin(a);
+    WM.gx = c * px + s * py;                                    /* ...turned to match however the screen is turned now */
+    WM.gy = c * py - s * px;
+    if (!WM.live) wmLive();
+  }
+  function wmLive() {
+    WM.live = true;
+    clearTimeout(WM.wait);
+    if (!WM.seen) { WM.seen = true; LS.set('ct.motionSeen', 'yes'); }
+    wmState('live'); wmUi();
+    WM.lx = WM.gx; WM.ly = WM.gy;
+    if (!WM.raf && W.open) { WM.t = 0; WM.raf = requestAnimationFrame(wmFrame); }
+    if (!WM.hinted) { WM.hinted = true; LS.set('ct.motionHint', 'yes'); wmNote('Tilt or shake your phone and the water moves with it.', 4200); }
+  }
+  /* shaking: how hard is the phone being thrown about? */
+  function wmMot(ev) {
+    var a = ev.acceleration, g = ev.accelerationIncludingGravity, mag = 0;
+    if (a && a.x != null && a.y != null && a.z != null) mag = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+    if (g && g.x != null && g.y != null && g.z != null) {
+      /* gravity is the slow part of this reading; whatever is left over is the phone being moved about */
+      if (WM.ax == null) { WM.ax = g.x; WM.ay = g.y; WM.az = g.z; }
+      else { WM.ax += (g.x - WM.ax) * 0.08; WM.ay += (g.y - WM.ay) * 0.08; WM.az += (g.z - WM.az) * 0.08; }
+      var dx = g.x - WM.ax, dy = g.y - WM.ay, dz = g.z - WM.az;
+      mag = Math.max(mag, Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    var k = Math.max(0, Math.min(1, (mag - 7) / 22));
+    if (k > WM.kick) WM.kick = k;
+  }
+
+  /* how much of a w-by-h box (centred on 0,0) lies at or past the line  n . p = s  (the side n points to) */
+  function wmArea(w, h, nx, ny, s) {
+    var i, j, d0, d1, t, k = 0, a = 0;
+    WM_CX[0] = -w / 2; WM_CY[0] = -h / 2; WM_CX[1] = w / 2; WM_CY[1] = -h / 2; WM_CX[2] = w / 2; WM_CY[2] = h / 2; WM_CX[3] = -w / 2; WM_CY[3] = h / 2;
+    for (i = 0; i < 4; i++) {
+      j = (i + 1) & 3;
+      d0 = nx * WM_CX[i] + ny * WM_CY[i] - s; d1 = nx * WM_CX[j] + ny * WM_CY[j] - s;
+      if (d0 >= 0) { WM_PX[k] = WM_CX[i]; WM_PY[k] = WM_CY[i]; k++; }
+      if ((d0 >= 0) !== (d1 >= 0)) { t = d0 / (d0 - d1); WM_PX[k] = WM_CX[i] + (WM_CX[j] - WM_CX[i]) * t; WM_PY[k] = WM_CY[i] + (WM_CY[j] - WM_CY[i]) * t; k++; }
+    }
+    for (i = 0; i < k; i++) { j = i + 1 === k ? 0 : i + 1; a += WM_PX[i] * WM_PY[j] - WM_PX[j] * WM_PY[i]; }
+    return Math.abs(a) / 2;
+  }
+  /* where the water's surface sits so that, whichever way the card leans, the water fills the same share of it */
+  function wmLevel(w, h, nx, ny, f) {
+    var D = (Math.abs(nx) * w + Math.abs(ny) * h) / 2, lo = -D, hi = D, mid, want = f * w * h;
+    for (var i = 0; i < 18; i++) { mid = (lo + hi) / 2; if (wmArea(w, h, nx, ny, mid) > want) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+
+  /* one frame of water */
+  function wmFrame(now) {
+    WM.raf = 0;
+    if (!WM.on || !W.open || !W.surf) return;
+    WM.raf = requestAnimationFrame(wmFrame);
+    var dtAll = WM.t ? Math.min(0.1, Math.max(0.001, (now - WM.t) / 1000)) : 0.016;      /* real time since the last frame, so the water keeps its pace on a slow phone too */
+    WM.t = now;
+    var w = W.surf.offsetWidth, h = W.surf.offsetHeight;
+    if (!w || !h) return;
+
+    /* where the water wants to lean: towards "down" - and back to level when the phone lies flat, because then down is straight into the screen and says nothing about left or right */
+    var m = Math.sqrt(WM.gx * WM.gx + WM.gy * WM.gy), k = wmSmooth(0.05, 0.32, m);
+    var tgt = Math.atan2(-WM.gx * k, (1 - k) + WM.gy * k);
+
+    /* a shake: shove the water, bounce its level, make the waves taller and throw a splash */
+    if (WM.kick > 0.06) {
+      var kk = WM.kick;
+      WM.dir = -WM.dir;
+      WM.rotV += WM.dir * kk * 4.5; WM.bobV += kk * 0.8; WM.amp = Math.min(2.8, WM.amp + kk * 1.7);
+      if (kk > 0.32 && now - WM.splashT > 480) { WM.splashT = now; wmSplash(kk); }
+    }
+    WM.kick = 0;
+
+    /* springs, so it overshoots and settles like real water instead of snapping - worked out in small slices so a slow frame doesn't slow the water */
+    var steps = Math.max(1, Math.ceil(dtAll / 0.0167)), dt = dtAll / steps, err;
+    for (var i = 0; i < steps; i++) {
+      err = tgt - WM.rot;
+      err -= Math.round(err / WM_TAU) * WM_TAU;
+      WM.rotV += (70 * err - 5.5 * WM.rotV) * dt;
+      WM.rot += WM.rotV * dt;
+      if (WM.rot > Math.PI) WM.rot -= WM_TAU; else if (WM.rot < -Math.PI) WM.rot += WM_TAU;
+      WM.bobV += (-90 * WM.bob - 6.5 * WM.bobV) * dt;
+      WM.bob += WM.bobV * dt;
+      WM.amp += (1 + Math.min(1.1, Math.abs(WM.rotV) * 0.32) - WM.amp) * (1 - Math.exp(-2.4 * dt));
+    }
+
+    var nx = -Math.sin(WM.rot), ny = Math.cos(WM.rot);
+    var lvl = wmLevel(w, h, nx, ny, Math.max(0.12, Math.min(0.62, WM_FILL + WM.bob)));
+    WM.lvl = lvl;
+    W.pool.style.transform = 'translate(' + (w / 2 + nx * lvl).toFixed(1) + 'px,' + (h / 2 + ny * lvl).toFixed(1) + 'px) rotate(' + WM.rot.toFixed(4) + 'rad)';
+    W.pool.style.setProperty('--amp', WM.amp.toFixed(3));
+    W.bubs.style.transform = 'rotate(' + WM.rot.toFixed(4) + 'rad)';
+
+    /* the shine slides when the phone is moved, then settles back */
+    var sm = 1 - Math.exp(-0.9 * dtAll);
+    WM.lx += (WM.gx - WM.lx) * sm; WM.ly += (WM.gy - WM.ly) * sm;
+    W.surf.style.setProperty('--wx', Math.max(-1, Math.min(1, (WM.gx - WM.lx) * 3.2)).toFixed(3));
+    W.surf.style.setProperty('--wy', Math.max(-1, Math.min(1, (WM.gy - WM.ly) * 3.2)).toFixed(3));
+
+    if (!WM.shown) { WM.shown = true; W.el.classList.add('tilt-on'); }
+  }
+
+  function wmSplash(k) {
+    if (!W.card || !W.bubs || !W.bubs.animate) return;
+    wRings(W.surf.offsetWidth / 2, W.surf.offsetHeight / 2 + WM.lvl, 2, 0, W.bubs);     /* ripples spread out from the middle of the water's surface */
+    var n = 5 + Math.round(k * 5);
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement('i'), rise = 140 + Math.random() * 260, dx = (Math.random() - 0.5) * 80;
+      b.className = 'wtr-bub burst';
+      b.style.left = (6 + Math.random() * 88) + '%';
+      b.style.setProperty('--s', (6 + Math.random() * 10).toFixed(1) + 'px');
+      W.bubs.appendChild(b);
+      b.animate([
+        { transform: 'translate(0,0) scale(.4)', opacity: 0 },
+        { transform: 'translate(' + (dx / 3).toFixed(1) + 'px,' + (-rise * 0.3).toFixed(1) + 'px) scale(1)', opacity: 0.95, offset: 0.2 },
+        { transform: 'translate(' + dx.toFixed(1) + 'px,' + (-rise).toFixed(1) + 'px) scale(1.1)', opacity: 0 }
+      ], { duration: 700 + Math.random() * 800, delay: Math.random() * 140, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'backwards' }).onfinish = (function (el) { return function () { if (el.parentNode) el.parentNode.removeChild(el); }; })(b);
+    }
+  }
+  function wmNote(text, ms) {
+    var n = W.note;
+    if (!n || !W.open) return;
+    var r = W.card.getBoundingClientRect();
+    n.classList.toggle('below', r.top < 60);
+    n.textContent = text;
+    n.classList.add('show');
+    clearTimeout(WM.noteT);
+    WM.noteT = setTimeout(function () { n.classList.remove('show'); }, ms || 3600);
+  }
+  function wmToggle() {
+    WM.pref = !WM.pref;
+    LS.set('ct.motion', WM.pref ? 'on' : 'off');
+    wmUi();
+    if (WM.pref) {
+      WM.none = false;
+      wmStart();
+      if (WM.state === 'waiting' || WM.state === 'live') wmNote('Water moves with your phone.', 1800);
+    } else {
+      wmStop();
+      wmOff();
+      wmState('off');
+      wmNote('Water stays still.', 1600);
+    }
+  }
+  /* switched off while open: the pool drains away and the lights hold still */
+  function wmOff() {
+    if (!W.el) return;
+    W.el.classList.remove('tilt-on'); WM.shown = false;
+    if (W.bubs) W.bubs.style.transform = '';
+    W.surf.style.removeProperty('--wx'); W.surf.style.removeProperty('--wy');
+  }
+  /* a picker has gone: put everything back the way a still page looks */
+  function wmReset() {
+    if (!W.el) return;
+    wmOff();
+    clearTimeout(WM.noteT);
+    if (W.note) W.note.classList.remove('show');
+    var bs = W.bubs ? W.bubs.querySelectorAll('.burst, .wtr-ring') : [];
+    for (var i = 0; i < bs.length; i++) if (bs[i].parentNode) bs[i].parentNode.removeChild(bs[i]);
+    if (W.pool) { W.pool.style.transform = ''; W.pool.style.removeProperty('--amp'); }
+  }
+
+  /* the pool: a front swell, a slower one behind, a solid body, and a bright foam line along the top */
+  function wmWave(per, half, mid, off, tail) {
+    var d = 'M0 ' + mid + ' Q' + per / 4 + ' ' + (mid - off) + ' ' + per / 2 + ' ' + mid;
+    for (var i = 2; i <= half; i++) d += ' T' + (per / 2) * i + ' ' + mid;
+    return d + (tail || '');
+  }
+  function wmPoolHtml() {
+    var svg = function (d) { return '<svg width="1600" height="120" viewBox="0 0 1600 120" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+    return '<div class="wtr-pool-fill">' +
+        '<div class="wtr-crest cb">' + svg(wmWave(200, 16, 30, 18, ' V120 H0 Z')) + '</div>' +
+        '<div class="wtr-crest cf">' + svg(wmWave(160, 20, 30, 14, ' V120 H0 Z')) + '</div>' +
+        '<div class="wtr-pool-body"></div>' +
+      '</div>' +
+      '<div class="wtr-pool-foam"><div class="wtr-crest cf">' + svg(wmWave(160, 20, 30, 14)) + '</div></div>';
+  }
+
   function initWater() {
     if (!wDesc || !window.MutationObserver) return;
+    wmInit();
     document.querySelectorAll(WSEL).forEach(wEnhance);
     new MutationObserver(function (ms) {
       ms.forEach(function (m) {

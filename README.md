@@ -53,6 +53,20 @@ Every date field (semester start and end, calendar period) and every time field 
 - **Keyboard:** arrow keys, PageUp/PageDown and Enter work in both, and Esc closes. Both are labelled for screen readers.
 - A real date or time input stays hidden under each button and keeps the value, so the rest of the page reacts exactly as before. With "reduce motion" on, the animation is switched off.
 
+## Water that moves with your phone
+
+While a date or time picker is open, the water inside it reacts to the phone's motion sensors.
+
+- **Tilt:** the water leans the way gravity pulls on the phone and sloshes to a stop, with a little overshoot like real water. It keeps about a third of the card filled at every angle, upside down included, and sits level when the phone lies flat on a table. Landscape works too.
+- **Shake:** a hard shake kicks up taller waves, spreads two ripples out from the water line and sends a burst of bubbles up. Gentle movement is ignored, and a quick double shake counts as one splash.
+- **Light:** a soft glint and the shimmer on the water slide as you tilt, and the bubbles rise toward true "up".
+- **Switch:** a small round button between the footer buttons turns it off and on. It remembers your choice. It only appears on devices that actually send motion readings, so on a laptop you never see it.
+- **iPhone:** the first time you open a picker, Safari asks whether the page may use motion and orientation. Tap *Allow*. Safari may ask again on a later visit. If it was declined, reload the page and tap *Allow* next time. The pickers work normally either way. The page needs to be served over https, which Netlify does by default.
+- **Respectful by default:** "reduce motion" switches all of it off, with no sensors read. The sensors are only listened to while a picker is open and are released when it closes. Nothing is sent anywhere.
+- **Where it does not work:** a page shown inside another page's frame (for example a preview window) may not be allowed to read motion. Open the site on its own to try it.
+
+What it saves in the browser: `ct.motion` (`"on"` or `"off"`), `ct.motionSeen` (this device sent a reading) and `ct.motionHint` (the first-time tip was shown). To tune it, look for `WM_FILL` (how much of the card the water fills) in `public/index.html`.
+
 ## Notes
 
 - Calendar download on iPhone uses the share sheet (Calendar → Add All). If a particular iPhone browser blocks it, the page offers copy-and-paste text for a `timetable.ics` file.
