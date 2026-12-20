@@ -772,7 +772,109 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   .wtr-bub { display: none; }
   .pick, .pick svg, .w-d, .w-m, .w-nav, .w-btn, .w-title, .w-title svg, .t-hm, .t-ap button, .t-hand, .t-drop span { transition: none !important; }
 }
+/* ===== KERNEL: toolbox strip, nudge, sheet, chips, say, shared bits ===== */
+.ct-tools { display: flex; gap: 10px; margin: -12px 0 -30px; padding: 6px 2px 28px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ct-tools::-webkit-scrollbar { display: none; }
+@media (max-width: 640px) { .ct-tools { margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; } }
+.ct-tool { position: relative; flex: 0 0 auto; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 18px 0 7px; border-radius: 999px; font: inherit; font-weight: 600; font-size: 14px; color: var(--fg); cursor: pointer; background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow), var(--sheen); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); transition: transform .18s ease, filter .18s ease; -webkit-tap-highlight-color: transparent; }
+.ct-tool:hover { transform: translateY(-1px); filter: brightness(1.04); }
+.ct-tool:active { transform: scale(.97); }
+.ct-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ct-ico { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 auto; border-radius: 50%; color: var(--accent); background: var(--accent-soft); }
+.ct-ico svg { display: block; width: 18px; height: 18px; }
+.ct-badge { margin-left: -2px; padding: 0 7px; border-radius: 999px; font: 600 11px/18px var(--font-mono); color: var(--accent-fg); background: var(--accent); }
+
+.ct-nudge { display: flex; align-items: center; gap: 10px; margin: -6px 0 0; padding: 8px 6px 8px 16px; min-height: 52px; border-radius: 18px; font-size: 14px; line-height: 1.4; background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow), var(--sheen); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
+.ct-nudge-in { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ct-nudge-n { flex: 0 0 auto; font: 500 12px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.ct-nudge-x { flex: 0 0 auto; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.ct-nudge-x:hover { background: var(--surface-2); color: var(--fg); }
+.ct-nudge-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.ct-nudge--warn { border-color: rgba(247,183,49,.6); }
+.ct-nudge--good { border-color: rgba(23,121,90,.45); }
+.ct-nudge--bad { border-color: rgba(179,38,30,.5); }
+
+.ct-sheet { position: fixed; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity .22s ease; }
+.ct-sheet.on { opacity: 1; }
+.ct-scrim { position: absolute; inset: 0; background: rgba(8,14,30,.42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.ct-panel { position: relative; display: flex; flex-direction: column; width: min(100%, 560px); max-height: 92vh; max-height: min(92dvh, 880px); border-radius: 28px; outline: none; overflow: hidden; color: var(--fg); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: 0 30px 80px -20px rgba(10,20,60,.55), var(--sheen); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); transform: translateY(14px) scale(.985); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+.ct-sheet.on .ct-panel { transform: none; }
+.ct-panel.ct-lg { width: min(100%, 900px); }
+.ct-sheet--full { padding: 0; }
+.ct-panel.ct-full { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+.ct-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 18px 8px 24px; }
+.ct-head-t { min-width: 0; }
+.ct-kick { margin: 0 0 3px; font: 600 11px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ct-head h2 { margin: 0; font: 800 22px/1.2 var(--font-display); letter-spacing: -.01em; }
+.ct-x { flex: 0 0 auto; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--fg); cursor: pointer; display: grid; place-items: center; }
+.ct-x:hover { filter: brightness(1.06); }
+.ct-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ct-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 8px 24px 26px; }
+html.ct-lock, html.ct-lock body { overflow: hidden; }
+@media (max-width: 640px) {
+  .ct-sheet { padding: 0; align-items: flex-end; }
+  .ct-panel { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 26px 26px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .ct-panel.ct-full { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; }
+  .ct-head { padding: 18px 12px 6px 20px; }
+  .ct-body { padding: 6px 18px 22px; }
+}
+
+.ct-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
+.ct-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 9px; border-radius: 999px; font: 600 11.5px/1 var(--font-mono); letter-spacing: .01em; white-space: nowrap; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(26,75,214,.16); }
+.ct-chip--ok { color: var(--k1); background: var(--k1bg); border-color: rgba(23,121,90,.2); }
+.ct-chip--warn { color: var(--k3); background: var(--k3bg); border-color: rgba(163,74,7,.2); }
+.ct-chip--bad { color: var(--danger); background: rgba(179,38,30,.1); border-color: rgba(179,38,30,.22); }
+.ct-chip--cool { color: var(--k5); background: var(--k5bg); border-color: rgba(14,116,144,.2); }
+.board .ct-chip { color: var(--board-text); background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.24); }
+.toast-note { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+.ct-say { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 21; max-width: min(92vw, 420px); padding: 12px 18px; border-radius: 16px; font-size: 14px; font-weight: 600; line-height: 1.35; text-align: center; color: #fff; background: rgba(13,24,34,.92); box-shadow: 0 14px 40px -12px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transform: translate(-50%, 18px); transition: opacity .2s ease, transform .25s ease; }
+.ct-say.on { opacity: 1; transform: translate(-50%, 0); }
+.ct-say--bad { background: var(--danger); }
+
+/* small building blocks every feature window can reuse, so they all look related */
+.ct-sec { margin: 0 0 20px; }
+.ct-h3 { margin: 0 0 8px; font: 600 12px/1.3 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ct-card { padding: 14px 16px; border-radius: 18px; background: var(--glass-2); border: 1px solid var(--glass-edge); box-shadow: var(--sheen); }
+.ct-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ct-muted { color: var(--muted); }
+.ct-empty { padding: 26px 12px; text-align: center; color: var(--muted); }
+.ct-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.ct-seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
+.ct-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.ct-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-sheet, .ct-panel, .ct-tool, .ct-say { transition: none; }
+}
+
+/* ===== MODULE quick css: begin ===== */
+/* ===== MODULE quick css: end ===== */
+
+/* ===== MODULE days css: begin ===== */
+/* ===== MODULE days css: end ===== */
+
+/* ===== MODULE tide css: begin ===== */
+/* ===== MODULE tide css: end ===== */
+
+/* ===== MODULE quest css: begin ===== */
+/* ===== MODULE quest css: end ===== */
+
+/* ===== MODULE share css: begin ===== */
+/* ===== MODULE share css: end ===== */
+
+/* ===== MODULE paper css: begin ===== */
+/* ===== MODULE paper css: end ===== */
+
+/* ===== MODULE rain css: begin ===== */
+/* ===== MODULE rain css: end ===== */
+
+/* ===== MODULE pwa css: begin ===== */
+/* ===== MODULE pwa css: end ===== */
 </style>
+
+<!-- ===== MODULE pwa head: begin ===== -->
+<!-- ===== MODULE pwa head: end ===== -->
 
 </head>
 <body>
@@ -786,6 +888,9 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
   </header>
 
   <section id="board" class="board" aria-label="Next class"></section>
+
+  <div class="ct-nudge" id="ctNudge" role="status" aria-live="polite" hidden></div>
+  <nav class="ct-tools" id="ctTools" aria-label="More tools" hidden></nav>
 
   <details class="plbox" id="plannerBox">
     <summary>
@@ -1202,6 +1307,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
         '<p class="board-time">' + esc(dayLabel(f.start)) + ' &middot; ' + esc(fmt12(c.start)) + ' &ndash; ' + esc(fmt12(c.end)) + '</p>' +
         '<h2 class="board-title">' + esc(c.title) + '</h2>' +
         '<p class="board-venue">' + PIN + '<span>' + esc(dest(c)) + '</span></p>' +
+        ctChips(c, ctBoardInfo(f)) +
       '</div>' +
       '<div class="board-side">' +
         '<p class="board-count" id="cd">' + esc(countText(f)) + '</p>' +
@@ -1209,11 +1315,13 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
       '</div>';
   }
 
-  function cardHtml(c) {
+  function cardHtml(c, dayIdx) {
     var k = c.color % 6;
+    var info = ctCardInfo(dayIdx);
     var g = gcalUrl(c);
     var actions = '<a class="lnk" href="' + esc(dirUrl(c)) + '" target="_blank" rel="noopener noreferrer">Directions</a>';
     if (g) actions += '<a class="lnk" href="' + esc(g) + '" target="_blank" rel="noopener noreferrer">Google Calendar</a>';
+    actions += ctActs(c, info);
     if (state.canEdit) {
       actions += '<button type="button" class="lnk" data-act="edit" data-id="' + esc(c.id) + '">Edit</button>';
       if (state.pendingDelete === c.id) {
@@ -1228,6 +1336,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
       '<h4 class="cls-title">' + esc(c.title) + '</h4>' +
       '<p class="cls-venue">' + PIN + '<span>' + esc(dest(c)) + '</span></p>' +
       (c.notes ? '<p class="cls-notes">' + esc(c.notes) + '</p>' : '') +
+      ctChips(c, info) +
       '<div class="cls-actions">' + actions + '</div></article>';
   }
 
@@ -1244,7 +1353,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
       var items = state.classes.filter(function (c) { return c.days.indexOf(d.i) >= 0; }).sort(byStart);
       return '<section class="day' + (d.i === today ? ' is-today' : '') + '" aria-labelledby="d' + d.i + '">' +
         '<header><h3 id="d' + d.i + '">' + d.l + '</h3>' + (d.i === today ? '<span class="tag">Today</span>' : '') + '</header>' +
-        (items.length ? items.map(cardHtml).join('') : '<p class="free">No classes</p>') + '</section>';
+        (items.length ? items.map(function (c) { return cardHtml(c, d.i); }).join('') : '<p class="free">No classes</p>') + '</section>';
     }).join('') + '</div>';
     el.innerHTML = html;
   }
@@ -1373,6 +1482,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     renderSummary();
     plSync();
     pcSync();
+    ctAfterRender();
   }
 
   /* ---------- storage ---------- */
@@ -1512,7 +1622,8 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
       '<span class="toast-grip" aria-hidden="true"></span><div><p class="toast-kicker">' + (o.preview ? 'Preview &middot; ' : '') + 'Class alert</p>' +
       '<p class="toast-title">' + esc(o.title) + '</p>' +
       '<p class="toast-when">' + esc(o.when) + '</p>' +
-      '<p class="toast-venue">' + esc(o.venue) + '</p></div>' +
+      '<p class="toast-venue">' + esc(o.venue) + '</p>' +
+      (o.note ? '<p class="toast-note">' + esc(o.note) + '</p>' : '') + '</div>' +
       '<div class="toast-actions"><a class="btn small" href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer">' + NAV + ' Directions</a>' +
       '<button type="button" class="btn ghost small" data-act="dismiss">Dismiss</button></div>';
     $('toasts').appendChild(t);
@@ -1539,7 +1650,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
       if (now >= st - lead && now < st && !alerted.has(key)) {
         alerted.add(key);
         var mins = Math.max(1, Math.ceil((st - now) / 60000));
-        showAlert({ title: c.title, when: 'Starts in ' + mins + ' min · ' + fmt12(c.start), venue: dest(c), url: dirUrl(c) });
+        showAlert({ title: c.title, when: 'Starts in ' + mins + ' min · ' + fmt12(c.start), venue: dest(c), url: dirUrl(c), note: ctAlertNote(c, st) });
       }
     });
   }
@@ -1548,7 +1659,7 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     if (f) showAlert({ preview: true, title: f.cls.title, when: 'Starts in ' + prefs.lead + ' min · ' + fmt12(f.cls.start), venue: dest(f.cls), url: dirUrl(f.cls) });
     else showAlert({ preview: true, title: 'Intro to Statistics', when: 'Starts in ' + prefs.lead + ' min · 9:00 AM', venue: 'Science Block, Room 204', url: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('Science Block, Room 204') });
   }
-  function tick() { renderBoard(false); checkAlerts(); pcSync(); }
+  function tick() { renderBoard(false); checkAlerts(); pcSync(); CT.emit('tick'); }
 
   /* ---------- silk drag: weighty and smooth, with a little glide after you let go ---------- */
   function reducedMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -2578,6 +2689,422 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     });
   }
 
+  /* ================================================================
+     KERNEL: the small toolkit that features plug into.
+     A feature calls CT.* instead of editing the page's core code, so
+     features stay separate, and a bug in one cannot break the page:
+     every call into a feature is wrapped in try/catch.
+     ================================================================ */
+  var CT = { version: 1, _ev: {}, _tools: [], _chips: [], _acts: [], _notes: [], _prov: [], _filt: [], _nudges: {}, _nudgeOff: {}, _routes: {}, _wait: [] };
+  var ctRendering = false;
+  function ctWarn(where, e) { try { if (window.console && console.error) console.error('[timetable:' + where + ']', e); } catch (x) { /* nothing to do */ } }
+
+  /* events: 'ready' (page is up), 'render' (data or view changed), 'tick' (every 15 s), 'sheetclose' */
+  CT.on = function (name, fn) { (CT._ev[name] = CT._ev[name] || []).push(fn); };
+  CT.emit = function (name, arg) {
+    var l = CT._ev[name], i;
+    if (!l) return;
+    for (i = 0; i < l.length; i++) { try { l[i](arg); } catch (e) { ctWarn('on ' + name, e); } }
+  };
+  function ctAfterRender() {
+    ctRendering = true;
+    try { CT.emit('render'); } finally { ctRendering = false; }
+    if (state.loaded && CT._wait.length) {
+      var w = CT._wait, i;
+      CT._wait = [];
+      for (i = 0; i < w.length; i++) { try { w[i](); } catch (e) { ctWarn('whenLoaded', e); } }
+    }
+  }
+
+  /* ---------- read access to the page's data ---------- */
+  CT.loaded = function () { return !!state.loaded; };
+  /* run fn once the person's classes have been read (at once if that already happened) */
+  CT.whenLoaded = function (fn) {
+    if (state.loaded) { try { fn(); } catch (e) { ctWarn('whenLoaded', e); } return; }
+    CT._wait.push(fn);
+  };
+  CT.classes = function () { return state.classes; };
+  CT.sem = function () { return currentSem(); };
+  CT.range = function () { return range(); };
+  CT.lead = function () { return prefs.lead; };
+  CT.refresh = function () {
+    if (ctRendering) { ctWarn('refresh', 'ignored: do not call CT.refresh() from a render handler'); return; }
+    boardKey = '';
+    renderAll();
+  };
+  /* per-feature storage: CT.store('quest').get('log', {}) reads localStorage key ct.quest.log */
+  CT.store = function (mod) {
+    var p = 'ct.' + mod + '.';
+    return {
+      get: function (k, d) { return LS.get(p + k, d); },
+      set: function (k, v) { LS.set(p + k, v); },
+      del: function (k) { try { localStorage.removeItem(p + k); } catch (e) { /* unavailable */ } }
+    };
+  };
+
+  /* ---------- sessions: the one place that knows what happens on a date ----------
+     A session is { id, kind, title, venue, address, notes, color, date, start, end, cls?, cancelled? }
+     where start/end are Date objects. Features add sessions with CT.sessionsFrom and
+     change or hide them with CT.sessionFilter, so everyone sees the same schedule. */
+  function ctMidnight(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  CT.sessions = function (date, o) {
+    var d0 = ctMidnight(date), r = range(), out = [], i, j, k, c, more, f, keep, res;
+    if (d0 >= r.start && d0 <= r.end) {
+      for (i = 0; i < state.classes.length; i++) {
+        c = state.classes[i];
+        if (c.days.indexOf(d0.getDay()) < 0) continue;
+        out.push({ id: c.id + '@' + ymdDash(d0), kind: 'class', cls: c, title: c.title, venue: c.venue, address: c.address, notes: c.notes, color: c.color, date: d0, start: atTime(d0, c.start), end: atTime(d0, c.end) });
+      }
+    }
+    for (i = 0; i < CT._prov.length; i++) {
+      try { more = CT._prov[i](d0, r) || []; for (j = 0; j < more.length; j++) out.push(more[j]); } catch (e) { ctWarn('sessions', e); }
+    }
+    for (i = 0; i < CT._filt.length; i++) {
+      f = CT._filt[i]; keep = [];
+      for (k = 0; k < out.length; k++) {
+        res = true;
+        try { res = f(out[k]); } catch (e2) { ctWarn('sessions', e2); }
+        if (res !== false) keep.push(out[k]);
+      }
+      out = keep;
+    }
+    if (!(o && o.cancelled)) out = out.filter(function (s) { return !s.cancelled; });
+    out.sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
+    return out;
+  };
+  /* every session from one day to another, both included (at most 400 days) */
+  CT.sessionsBetween = function (from, to, o) {
+    var out = [], d = ctMidnight(from), end = ctMidnight(to), guard = 0;
+    while (d <= end && guard++ < 400) {
+      out = out.concat(CT.sessions(d, o));
+      d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    }
+    return out;
+  };
+  CT.sessionsFrom = function (fn) { CT._prov.push(fn); };    /* fn(date0, range) -> [session] */
+  CT.sessionFilter = function (fn) { CT._filt.push(fn); };   /* fn(session) -> false to drop it; may set s.cancelled = true */
+  /* the session happening now, or else the next one (looks ahead 21 days) */
+  CT.nextSession = function (from, o) {
+    var days = (o && o.days) || 21, base = ctMidnight(from), k, i, list;
+    for (k = 0; k < days; k++) {
+      list = CT.sessions(new Date(base.getFullYear(), base.getMonth(), base.getDate() + k));
+      for (i = 0; i < list.length; i++) {
+        if (list[i].end > from && (!(o && o.upcoming) || list[i].start > from)) return list[i];
+      }
+    }
+    return null;
+  };
+
+  /* ---------- small marks on class cards and on the next-class banner ---------- */
+  CT.chip = function (fn) { CT._chips.push(fn); };            /* fn(cls, info) -> html string of chips, or '' */
+  CT.cardAction = function (fn) { CT._acts.push(fn); };       /* fn(cls, info) -> html of extra links/buttons on a card */
+  /* info is { where: 'card' | 'board', day, date } where date is midnight of the day the mark is about
+     (a card: the next day that weekday comes round; the banner: the day of the class it shows).
+     The banner also gets kind ('now' | 'next'), start and end (Dates). */
+  CT.chipHtml = function (text, kind, title) {                /* kind: ok | warn | bad | cool (default is blue) */
+    return '<span class="ct-chip' + (kind ? ' ct-chip--' + kind : '') + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>';
+  };
+  function ctCardInfo(dayIdx) {
+    if (typeof dayIdx !== 'number') return { where: 'card' };
+    var now = new Date(), diff = (dayIdx - now.getDay() + 7) % 7;
+    return { where: 'card', day: dayIdx, date: new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff) };
+  }
+  function ctBoardInfo(f) {
+    var s = f.start;
+    return { where: 'board', kind: f.kind, day: s.getDay(), date: new Date(s.getFullYear(), s.getMonth(), s.getDate()), start: f.start, end: f.end };
+  }
+  function ctChips(c, info) {
+    var h = '', i;
+    for (i = 0; i < CT._chips.length; i++) { try { h += CT._chips[i](c, info) || ''; } catch (e) { ctWarn('chip', e); } }
+    return h ? '<p class="ct-chips">' + h + '</p>' : '';
+  }
+  function ctActs(c, info) {
+    var h = '', i;
+    for (i = 0; i < CT._acts.length; i++) { try { h += CT._acts[i](c, info) || ''; } catch (e) { ctWarn('cardAction', e); } }
+    return h;
+  }
+  /* a short extra line on the pop-up class alert, e.g. "Rain likely". fn(cls, startDate) -> text or '' */
+  CT.alertNote = function (fn) { CT._notes.push(fn); };
+  function ctAlertNote(c, st) {
+    var out = [], i, n;
+    for (i = 0; i < CT._notes.length; i++) { try { n = CT._notes[i](c, st); if (n) out.push(String(n)); } catch (e) { ctWarn('alertNote', e); } }
+    return out.join(' \u00b7 ');
+  }
+
+  /* ---------- toolbox strip under the next-class banner ---------- */
+  CT.tool = function (d) {
+    var t = { id: d.id, label: d.label, icon: d.icon || '', hint: d.hint || '', order: typeof d.order === 'number' ? d.order : 50, open: d.open, hidden: !!d.hidden, badge: '' };
+    CT._tools = CT._tools.filter(function (x) { return x.id !== t.id; });
+    CT._tools.push(t);
+    ctRenderTools();
+    return {
+      show: function () { t.hidden = false; ctRenderTools(); },
+      hide: function () { t.hidden = true; ctRenderTools(); },
+      badge: function (text) { t.badge = text ? String(text) : ''; ctRenderTools(); },
+      remove: function () { CT._tools = CT._tools.filter(function (x) { return x !== t; }); ctRenderTools(); }
+    };
+  };
+  function ctRenderTools() {
+    var nav = $('ctTools');
+    if (!nav) return;
+    var keepScroll = nav.scrollLeft, a = document.activeElement, keepFocus = a && nav.contains(a) ? a.getAttribute('data-tool') : null;
+    var list = CT._tools.filter(function (t) { return !t.hidden; }).sort(function (a2, b2) { return a2.order - b2.order; });
+    nav.hidden = !list.length;
+    nav.innerHTML = list.map(function (t) {
+      return '<button type="button" class="ct-tool" data-tool="' + esc(t.id) + '"' + (t.hint ? ' title="' + esc(t.hint) + '"' : '') + '>' +
+        '<span class="ct-ico" aria-hidden="true">' + t.icon + '</span><span class="ct-lab">' + esc(t.label) + '</span>' +
+        (t.badge ? '<span class="ct-badge">' + esc(t.badge) + '</span>' : '') + '</button>';
+    }).join('');
+    nav.scrollLeft = keepScroll;
+    if (keepFocus) { var b = nav.querySelector('[data-tool="' + keepFocus + '"]'); if (b) b.focus({ preventScroll: true }); }
+  }
+
+  /* ---------- sheet: the one modal window every feature uses ----------
+     CT.sheet({ title, kicker, size: 'md' | 'lg' | 'full', render(body, api), onClose() }) -> api
+     api = { el, body, close(), setTitle(text), setKicker(text) }.  Escape, the scrim and the
+     close button close it; focus stays inside it and returns to where it came from. */
+  var CTS = { root: null, panel: null, body: null, open: false, opener: null, api: null, onClose: null, timer: 0 };
+  var CT_X = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function ctSheetEnsure() {
+    if (CTS.root) return;
+    var d = document.createElement('div');
+    d.className = 'ct-sheet';
+    d.id = 'ctSheet';
+    d.hidden = true;
+    d.innerHTML = '<div class="ct-scrim" data-ct="close"></div>' +
+      '<section class="ct-panel" role="dialog" aria-modal="true" aria-labelledby="ctTitle" tabindex="-1">' +
+      '<header class="ct-head"><div class="ct-head-t"><p class="ct-kick" id="ctKick" hidden></p><h2 id="ctTitle"></h2></div>' +
+      '<button type="button" class="ct-x" data-ct="close" aria-label="Close">' + CT_X + '</button></header>' +
+      '<div class="ct-body" id="ctBody"></div></section>';
+    document.body.appendChild(d);
+    CTS.root = d;
+    CTS.panel = d.querySelector('.ct-panel');
+    CTS.body = d.querySelector('.ct-body');
+    d.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-ct="close"]') : null;
+      if (t) CT.closeSheet();
+    });
+  }
+  function ctFocusables() {
+    var list = CTS.panel.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]'), out = [], i, n;
+    for (i = 0; i < list.length; i++) {
+      n = list[i];
+      if (n.disabled || n.getAttribute('tabindex') === '-1' || n.type === 'hidden') continue;
+      if (n.offsetWidth || n.offsetHeight || n.getClientRects().length) out.push(n);
+    }
+    return out;
+  }
+  function ctSheetKey(e) {
+    if (!CTS.open) return;
+    if (typeof W !== 'undefined' && W.open) return;            /* a watery picker is on top and handles its own keys */
+    if (e.key === 'Escape') { e.preventDefault(); CT.closeSheet(); return; }
+    if (e.key !== 'Tab') return;
+    var f = ctFocusables(), a = document.activeElement;
+    if (!f.length) { e.preventDefault(); CTS.panel.focus(); return; }
+    if (e.shiftKey && (a === f[0] || a === CTS.panel)) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    else if (!CTS.panel.contains(a)) { e.preventDefault(); f[0].focus(); }
+  }
+  function ctMainInert(on) {
+    var m = document.querySelector('main.wrap');
+    if (m) { try { m.inert = !!on; } catch (e) { /* not supported */ } }
+  }
+  CT.sheet = function (o) {
+    o = o || {};
+    ctSheetEnsure();
+    if (CTS.open) ctSheetEnd(true);
+    clearTimeout(CTS.timer);
+    var api = {
+      el: CTS.root, body: CTS.body,
+      close: function () { if (CTS.api === api) CT.closeSheet(); },
+      setTitle: function (t) { $('ctTitle').textContent = t || ''; },
+      setKicker: function (t) { var k = $('ctKick'); k.textContent = t || ''; k.hidden = !t; }
+    };
+    CTS.api = api;
+    CTS.onClose = typeof o.onClose === 'function' ? o.onClose : null;
+    CTS.opener = document.activeElement;
+    CTS.root.className = 'ct-sheet' + (o.size === 'full' ? ' ct-sheet--full' : '');
+    CTS.panel.className = 'ct-panel' + (o.size ? ' ct-' + o.size : '');
+    api.setTitle(o.title);
+    api.setKicker(o.kicker);
+    CTS.body.innerHTML = '';
+    CTS.body.scrollTop = 0;
+    CTS.root.hidden = false;
+    CTS.open = true;
+    document.documentElement.classList.add('ct-lock');
+    ctMainInert(true);
+    document.addEventListener('keydown', ctSheetKey, true);
+    try { if (typeof o.render === 'function') o.render(CTS.body, api); }
+    catch (e) { ctWarn('sheet', e); CTS.body.innerHTML = '<p class="hint">Something went wrong in this window. Close it and try again.</p>'; }
+    requestAnimationFrame(function () {
+      if (CTS.api !== api) return;
+      CTS.root.classList.add('on');
+      var want = o.focus ? CTS.body.querySelector(o.focus) : null;
+      (want || CTS.panel).focus({ preventScroll: true });
+    });
+    return api;
+  };
+  function ctSheetEnd(now) {
+    var cb = CTS.onClose, opener = CTS.opener;
+    CTS.open = false;
+    CTS.api = null;
+    CTS.onClose = null;
+    document.removeEventListener('keydown', ctSheetKey, true);
+    document.documentElement.classList.remove('ct-lock');
+    ctMainInert(false);
+    CTS.root.classList.remove('on');
+    var hide = function () { if (!CTS.open) { CTS.root.hidden = true; CTS.body.innerHTML = ''; } };
+    if (now || reducedMotion()) hide(); else CTS.timer = setTimeout(hide, 260);
+    if (cb) { try { cb(); } catch (e) { ctWarn('sheet onClose', e); } }
+    if (opener && opener.focus && document.body.contains(opener) && !now) { try { opener.focus({ preventScroll: true }); } catch (e2) { /* ignore */ } }
+    CT.emit('sheetclose');
+  }
+  CT.closeSheet = function () { if (CTS.open) ctSheetEnd(false); };
+  CT.sheetOpen = function () { return CTS.open; };
+
+  /* ---------- nudge: one slim notice under the banner; the most important one shows ----------
+     CT.nudge(id, { html, priority, key, tone })  tone: warn | good | bad.  html is trusted markup:
+     escape anything that came from a user, a link or the network. A dismissed nudge stays
+     hidden until its key changes. Put your own buttons in html and listen on #ctNudge. */
+  CT.nudge = function (id, spec) {
+    CT._nudges[id] = { id: id, html: String(spec.html || ''), priority: spec.priority || 0, key: String(spec.key != null ? spec.key : spec.html), tone: spec.tone || '' };
+    ctNudgeRender();
+  };
+  CT.unnudge = function (id) { delete CT._nudges[id]; ctNudgeRender(); };
+  function ctNudgeRender() {
+    var el = $('ctNudge');
+    if (!el) return;
+    var list = Object.keys(CT._nudges).map(function (k) { return CT._nudges[k]; }).filter(function (n) { return CT._nudgeOff[n.id] !== n.key; });
+    list.sort(function (a, b) { return (b.priority - a.priority) || (a.id < b.id ? -1 : 1); });
+    if (!list.length) { el.hidden = true; el.innerHTML = ''; el._ctSig = ''; return; }
+    var n = list[0], sig = n.id + '\u0001' + n.key + '\u0001' + n.tone + '\u0001' + list.length + '\u0001' + n.html;
+    el.hidden = false;
+    el.className = 'ct-nudge' + (n.tone ? ' ct-nudge--' + n.tone : '');
+    if (el._ctSig === sig) return;
+    el._ctSig = sig;
+    el.innerHTML = '<div class="ct-nudge-in" data-nid="' + esc(n.id) + '">' + n.html + '</div>' +
+      (list.length > 1 ? '<span class="ct-nudge-n">+' + (list.length - 1) + ' more</span>' : '') +
+      '<button type="button" class="ct-nudge-x" data-ct="nudge-x" aria-label="Dismiss">' + CT_X + '</button>';
+  }
+
+  /* ---------- links like  page#share=abc  or  page#now  ----------
+     CT.route('share', function (value) {...}) runs once when the page opens with that hash,
+     then the hash is cleared from the address bar. */
+  CT.route = function (name, fn) { CT._routes[String(name).toLowerCase()] = fn; };
+  function ctRoute() {
+    var m = /^#([a-z][a-z0-9-]*)(?:=(.*))?$/i.exec(location.hash || '');
+    if (!m) return;
+    var fn = CT._routes[m[1].toLowerCase()];
+    if (!fn) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+    try { fn(m[2] == null ? '' : m[2]); } catch (e2) { ctWarn('route ' + m[1], e2); }
+  }
+
+  /* ---------- a short confirmation at the bottom of the screen ---------- */
+  var ctSayT = 0;
+  CT.say = function (text, kind) {
+    var el = $('ctSay');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'ct-say on' + (kind ? ' ct-say--' + kind : '');
+    clearTimeout(ctSayT);
+    ctSayT = setTimeout(function () { el.className = 'ct-say'; }, 3400);
+  };
+
+  /* ---------- save a file for the person: a download, or the share sheet on iPhone ---------- */
+  CT.saveFile = async function (name, data, mime) {
+    var blob = (typeof Blob !== 'undefined' && data instanceof Blob) ? data : new Blob([data], { type: mime || 'application/octet-stream' });
+    var ios = isIOS(), file = null;
+    try { file = new File([blob], name, { type: mime || blob.type }); } catch (e) { file = null; }
+    if (ios && file && navigator.canShare && navigator.share) {
+      try {
+        if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return 'shared'; }
+      } catch (e2) { if (e2 && e2.name === 'AbortError') return 'cancelled'; }
+    }
+    var url = URL.createObjectURL(blob);
+    if (ios) { window.location.href = url; }
+    else { var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e3) { /* ignore */ } }, 60000);
+    return 'saved';
+  };
+
+  function ctInit() {
+    var say = document.createElement('div');
+    say.id = 'ctSay'; say.className = 'ct-say'; say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');
+    document.body.appendChild(say);
+    if ($('ctTools')) $('ctTools').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.ct-tool') : null, i, t;
+      if (!b) return;
+      for (i = 0; i < CT._tools.length; i++) {
+        t = CT._tools[i];
+        if (t.id === b.getAttribute('data-tool') && typeof t.open === 'function') {
+          try { t.open(b); } catch (err) { ctWarn('tool ' + t.id, err); CT.say('That tool hit a problem. Please try again.', 'bad'); }
+        }
+      }
+    });
+    if ($('ctNudge')) $('ctNudge').addEventListener('click', function (e) {
+      var x = e.target.closest ? e.target.closest('[data-ct="nudge-x"]') : null, inner = $('ctNudge').querySelector('.ct-nudge-in'), id;
+      if (!x || !inner) return;
+      id = inner.getAttribute('data-nid');
+      if (CT._nudges[id]) CT._nudgeOff[id] = CT._nudges[id].key;
+      ctNudgeRender();
+    });
+    window.addEventListener('hashchange', ctRoute);
+    ctRenderTools();
+    ctNudgeRender();
+  }
+
+  /* publish the finished toolkit (after every CT.* is defined) so outside code never sees half of it */
+  window.CT = CT;
+
+  /* ===== MODULE quick: begin ===== */
+  (function () {
+    /* quick: type a class in a sentence */
+  })();
+  /* ===== MODULE quick: end ===== */
+
+  /* ===== MODULE days: begin ===== */
+  (function () {
+    /* days: skip a class, breaks and holidays, one-off sessions (exams, make-ups) */
+  })();
+  /* ===== MODULE days: end ===== */
+
+  /* ===== MODULE tide: begin ===== */
+  (function () {
+    /* tide: the Now view: a water gauge for the class day */
+  })();
+  /* ===== MODULE tide: end ===== */
+
+  /* ===== MODULE quest: begin ===== */
+  (function () {
+    /* quest: attendance, streaks and water ranks */
+  })();
+  /* ===== MODULE quest: end ===== */
+
+  /* ===== MODULE share: begin ===== */
+  (function () {
+    /* share: share a timetable, find shared free time */
+  })();
+  /* ===== MODULE share: end ===== */
+
+  /* ===== MODULE paper: begin ===== */
+  (function () {
+    /* paper: wallpaper and print */
+  })();
+  /* ===== MODULE paper: end ===== */
+
+  /* ===== MODULE rain: begin ===== */
+  (function () {
+    /* rain: rain forecast for class days */
+  })();
+  /* ===== MODULE rain: end ===== */
+
+  /* ===== MODULE pwa: begin ===== */
+  (function () {
+    /* pwa: install and offline */
+  })();
+  /* ===== MODULE pwa: end ===== */
+
   /* ---------- calendar download ---------- */
   function setCalMsg(t) { $('calMsg').textContent = t || ''; }
   function isIOS() { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -3292,11 +3819,14 @@ body { padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)); paddi
     });
 
     if (isIOS()) $('iosHint').hidden = false;
+    ctInit();
     initPlanner();
     initPopCal();
     renderAll();
     initStore();
     setInterval(tick, 15000);
+    CT.emit('ready');
+    ctRoute();
   }
   init();
 })();
