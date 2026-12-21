@@ -882,6 +882,33 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
 /* ===== MODULE quest css: end ===== */
 
 /* ===== MODULE share css: begin ===== */
+.sh-tabs { display: flex; width: 100%; margin: 0 0 18px; }
+.sh-tabs button { flex: 1 1 0; min-width: 0; }
+.sh-lead { margin: 0 0 14px; }
+.sh-lab { display: block; margin: 14px 0 6px; font: 600 12px/1.3 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.sh-in { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.sh-sw { margin: 14px 0 4px; }
+.sh-sum { margin: 8px 0 0; font-size: 13px; }
+#shLink { text-overflow: ellipsis; }
+.sh-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
+.sh-actions .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.sh-actions .btn[disabled], .sh-actions .btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.sh-fr { margin-top: 22px; }
+.sh-fr .ct-row input { flex: 1 1 160px; width: auto; }
+.sh-friends { display: grid; gap: 10px; }
+.sh-friend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sh-friend input { flex: 1 1 140px; width: auto; }
+.sh-who { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.sh-chk { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.sh-chk input { width: 22px; height: 22px; accent-color: var(--accent); }
+.sh-sel { margin: 0 0 12px; gap: 14px; }
+.sh-sel select { min-width: 110px; }
+.sh-days { display: grid; gap: 10px; margin: 0 0 12px; }
+.sh-day { display: grid; gap: 8px; }
+.sh-dn { font-size: 15px; }
+.sh-block { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.sh-t { font-size: 15px; }
+.sh-got { margin: 0 0 4px; }
 /* ===== MODULE share css: end ===== */
 
 /* ===== MODULE paper css: begin ===== */
@@ -3482,7 +3509,522 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
 
   /* ===== MODULE share: begin ===== */
   (function () {
-    /* share: share a timetable, find shared free time */
+    /* share: send a timetable as a link, and find free time together */
+
+    /* sh:pure begin */
+    var SH_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    var SH_MAX_LINK = 8192;     /* the longest payload we will read from a link */
+    var SH_MAX_RAW = 32768;     /* the most we accept once it is unpacked (stops zip bombs) */
+    var SH_MAX_CLASSES = 40;
+    var SH_CTRL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+    var SH_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+    function shText(s, max) {
+      if (typeof s !== 'string') return '';
+      return s.replace(SH_CTRL, ' ').replace(/\s+/g, ' ').replace(/^ | $/g, '').slice(0, max);
+    }
+    function shInt(v, lo, hi) { return typeof v === 'number' && v % 1 === 0 && v >= lo && v <= hi; }
+    function shMin(t) { var p = String(t).split(':'); return (+p[0]) * 60 + (+p[1]); }
+    function shHM(m) { return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60); }
+    function shDur(m) {
+      var h = Math.floor(m / 60), r = m % 60;
+      return (h ? h + 'h' : '') + (h && r ? ' ' : '') + (r || !h ? r + 'm' : '');
+    }
+    function shB64e(bytes) {
+      var out = '', i, a, b, c;
+      for (i = 0; i < bytes.length; i += 3) {
+        a = bytes[i]; b = i + 1 < bytes.length ? bytes[i + 1] : 0; c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+        out += SH_ALPHA.charAt(a >> 2) + SH_ALPHA.charAt(((a & 3) << 4) | (b >> 4));
+        if (i + 1 < bytes.length) out += SH_ALPHA.charAt(((b & 15) << 2) | (c >> 6));
+        if (i + 2 < bytes.length) out += SH_ALPHA.charAt(c & 63);
+      }
+      return out;
+    }
+    function shB64d(str) {
+      var n = str.length, out, i, j = 0, acc = 0, bits = 0, idx;
+      if (n % 4 === 1) return null;
+      out = new Uint8Array(Math.floor(n * 3 / 4));
+      for (i = 0; i < n; i++) {
+        idx = SH_ALPHA.indexOf(str.charAt(i));
+        if (idx < 0) return null;
+        acc = (acc << 6) | idx; bits += 6;
+        if (bits >= 8) { bits -= 8; out[j++] = (acc >> bits) & 255; acc &= (1 << bits) - 1; }
+      }
+      return out.subarray(0, j);
+    }
+    /* read a stream to the end; a cap stops it early (that is what defuses a zip bomb) */
+    async function shRead(stream, cap) {
+      var reader = stream.getReader(), parts = [], total = 0, r, i, out, pos = 0;
+      for (;;) {
+        r = await reader.read();
+        if (r.done) break;
+        total += r.value.length;
+        if (cap && total > cap) { try { await reader.cancel(); } catch (e) { /* already closed */ } throw new Error('big'); }
+        parts.push(r.value);
+      }
+      out = new Uint8Array(total);
+      for (i = 0; i < parts.length; i++) { out.set(parts[i], pos); pos += parts[i].length; }
+      return out;
+    }
+    /* the classes as compact arrays: [title, day bits, start min, end min, venue, address, colour, notes?] */
+    function shPack(classes, name, withNotes) {
+      var c = [], i, k, m, x, row;
+      for (i = 0; i < classes.length; i++) {
+        x = classes[i]; m = 0;
+        for (k = 0; k < x.days.length; k++) m |= 1 << x.days[k];
+        row = [String(x.title), m, shMin(x.start), shMin(x.end), String(x.venue || ''), String(x.address || ''), (x.color | 0) % 6];
+        if (withNotes && x.notes) row.push(String(x.notes));
+        c.push(row);
+      }
+      return { v: 1, n: String(name || ''), c: c };
+    }
+    async function shEncode(obj, deps) {
+      var bytes = new TextEncoder().encode(JSON.stringify(obj)), plain = 'v1.' + shB64e(bytes), z = '', packed;
+      deps = deps || {};
+      if (deps.CompressionStream) {
+        try {
+          packed = await shRead(new Blob([bytes]).stream().pipeThrough(new deps.CompressionStream('deflate-raw')), 0);
+          z = 'z1.' + shB64e(packed);
+        } catch (e) { z = ''; }
+      }
+      return z && z.length < plain.length ? z : plain;
+    }
+    function shClean(o) {
+      var out = [], i, k, x, days, title;
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, why: 'damaged' };
+      if (o.v !== 1) return { ok: false, why: typeof o.v === 'number' && o.v > 1 ? 'new' : 'damaged' };
+      if (!Array.isArray(o.c)) return { ok: false, why: 'damaged' };
+      if (o.c.length > SH_MAX_CLASSES) return { ok: false, why: 'big' };
+      if (!o.c.length) return { ok: false, why: 'nothing' };
+      for (i = 0; i < o.c.length; i++) {
+        x = o.c[i];
+        if (!Array.isArray(x) || x.length < 7 || x.length > 8) return { ok: false, why: 'damaged' };
+        if (typeof x[0] !== 'string' || !shInt(x[1], 1, 127) || !shInt(x[2], 0, 1438) || !shInt(x[3], 1, 1439) || x[2] >= x[3] || !shInt(x[6], 0, 5)) return { ok: false, why: 'damaged' };
+        if (typeof x[4] !== 'string' || typeof x[5] !== 'string' || (x.length === 8 && typeof x[7] !== 'string')) return { ok: false, why: 'damaged' };
+        title = shText(x[0], 60);
+        if (!title) return { ok: false, why: 'damaged' };
+        days = [];
+        for (k = 0; k < 7; k++) { if (x[1] & (1 << SH_ORDER[k])) days.push(SH_ORDER[k]); }
+        out.push({ title: title, days: days, start: shHM(x[2]), end: shHM(x[3]), venue: shText(x[4], 80), address: shText(x[5], 100), notes: x.length === 8 ? shText(x[7], 200) : '', color: x[6] });
+      }
+      return { ok: true, name: shText(o.n, 40), classes: out };
+    }
+    /* link text -> {ok, name, classes} or {ok:false, why}.  Everything in a link is untrusted. */
+    async function shDecode(str, deps) {
+      var m, bytes, obj;
+      deps = deps || {};
+      str = String(str == null ? '' : str).replace(/^\s+|\s+$/g, '');
+      if (!str) return { ok: false, why: 'empty' };
+      if (str.length > SH_MAX_LINK) return { ok: false, why: 'big' };
+      m = /^(v1|z1)\.([A-Za-z0-9_-]*)$/.exec(str);
+      if (!m) return { ok: false, why: /^[vz][2-9]\d*\./.test(str) ? 'new' : 'damaged' };
+      bytes = shB64d(m[2]);
+      if (!bytes || !bytes.length) return { ok: false, why: 'damaged' };
+      try {
+        if (m[1] === 'z1') {
+          if (!deps.DecompressionStream) return { ok: false, why: 'nostream' };
+          bytes = await shRead(new Blob([bytes]).stream().pipeThrough(new deps.DecompressionStream('deflate-raw')), SH_MAX_RAW);
+        } else if (bytes.length > SH_MAX_RAW) return { ok: false, why: 'big' };
+        obj = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      } catch (e) { return { ok: false, why: e && e.message === 'big' ? 'big' : 'damaged' }; }
+      return shClean(obj);
+    }
+    /* when is nobody in a class?  people = lists of {days,start,end}; o = {from,to,min (minutes), days} */
+    function shFree(people, o) {
+      var out = [], di, day, busy, p, i, c, s, e, cur, free;
+      for (di = 0; di < o.days.length; di++) {
+        day = o.days[di]; busy = [];
+        for (p = 0; p < people.length; p++) {
+          for (i = 0; i < people[p].length; i++) {
+            c = people[p][i];
+            if (c.days.indexOf(day) < 0) continue;
+            s = shMin(c.start); e = shMin(c.end);
+            if (e <= o.from || s >= o.to) continue;
+            busy.push([Math.max(s, o.from), Math.min(e, o.to)]);
+          }
+        }
+        busy.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+        cur = o.from; free = [];
+        for (i = 0; i < busy.length; i++) {
+          if (busy[i][0] - cur >= o.min) free.push({ s: cur, e: busy[i][0] });
+          if (busy[i][1] > cur) cur = busy[i][1];
+        }
+        if (o.to - cur >= o.min) free.push({ s: cur, e: o.to });
+        out.push({ day: day, blocks: free });
+      }
+      return out;
+    }
+    function shNextDate(today, day, start) {
+      var i, d, p = start.split(':');
+      for (i = 0; i < 8; i++) {
+        d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, +p[0], +p[1]);
+        if (d.getDay() === day && d > today) return d;
+      }
+      return null;
+    }
+    function shIcsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+    function shFold(line) {
+      var out = [], i = 0;
+      while (line.length - i > 73) { out.push(line.slice(i, i + 73)); i += 73; }
+      out.push(line.slice(i));
+      return out.join('\r\n ');
+    }
+    /* one study block as a calendar file; b = {uid, stamp, date 'YYYYMMDD', start, end, day, until '' | 'YYYYMMDD', lead, title, notes} */
+    function shIcs(b) {
+      var codes = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'], hm = function (t) { return t.replace(':', '') + '00'; };
+      var ev = ['BEGIN:VEVENT', 'UID:' + b.uid, 'DTSTAMP:' + b.stamp, 'DTSTART:' + b.date + 'T' + hm(b.start), 'DTEND:' + b.date + 'T' + hm(b.end)];
+      if (b.until) ev.push('RRULE:FREQ=WEEKLY;BYDAY=' + codes[b.day] + ';UNTIL=' + b.until + 'T235959');
+      ev.push('SUMMARY:' + shIcsEsc(b.title));
+      if (b.notes) ev.push('DESCRIPTION:' + shIcsEsc(b.notes));
+      if (b.lead > 0) ev.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + shIcsEsc(b.title + ' starts in ' + b.lead + ' minutes'), 'TRIGGER:-PT' + b.lead + 'M', 'END:VALARM');
+      ev.push('END:VEVENT');
+      return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Class Timetable//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Study block']
+        .concat(ev.map(function (l) { return shFold(l); }), ['END:VCALENDAR']).join('\r\n') + '\r\n';
+    }
+    /* sh:pure end */
+
+    var SH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
+    var SH_WHY = {
+      damaged: 'That link looks damaged. Ask them to send it again.',
+      big: 'That link is too big to open safely. Ask them to send it again.',
+      empty: 'That link is empty. Ask them to send it again.',
+      nothing: 'That timetable has no classes in it.',
+      'new': 'That link was made by a newer version of this page. Reload the page and try again.',
+      nostream: 'This browser can\u2019t open that kind of link. Try another browser, or ask them to send it again.'
+    };
+    var shStore = CT.store('share');
+    var SH_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var SH_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    function shSane(c) {
+      return c && typeof c.title === 'string' && Array.isArray(c.days) && /^\d\d:\d\d$/.test(c.start) && /^\d\d:\d\d$/.test(c.end);
+    }
+    function shFriends() {
+      var f = shStore.get('friends', []), out = [], i, c;
+      if (!Array.isArray(f)) return out;
+      for (i = 0; i < f.length && out.length < 10; i++) {
+        if (f[i] && typeof f[i].name === 'string' && typeof f[i].id === 'string' && Array.isArray(f[i].classes)) {
+          c = f[i].classes.filter(shSane);
+          out.push({ id: f[i].id, name: shText(f[i].name, 40) || 'Friend', classes: c, at: f[i].at || 0 });
+        }
+      }
+      return out;
+    }
+    function shSame(a, b) {
+      var i;
+      if (String(a.title).toLowerCase() !== String(b.title).toLowerCase() || a.start !== b.start || a.end !== b.end) return false;
+      if (a.days.length !== b.days.length) return false;
+      for (i = 0; i < a.days.length; i++) { if (b.days.indexOf(a.days[i]) < 0) return false; }
+      return true;
+    }
+    function shDays(days) {
+      var a = [], i;
+      for (i = 0; i < days.length; i++) a.push(SH_SHORT[days[i]]);
+      return a.join(' \u00b7 ');
+    }
+    function shLinkBase() { return location.href.split('#')[0]; }
+
+    /* ---------------- the window with its three tabs ---------------- */
+    function openShare(tab) {
+      CT.sheet({
+        title: 'Share', kicker: 'Timetables', size: 'lg', focus: '.sh-tabs button[aria-pressed="true"]',
+        render: function (body) {
+          var cur = tab || 'send', pane, seg, S = { from: 450, to: 1170, min: 60, weekend: false, repeat: true, who: {} }, gen = 0;
+          body.innerHTML =
+            '<div class="ct-seg sh-tabs" role="group" aria-label="Share">' +
+            '<button type="button" data-t="send">Send</button><button type="button" data-t="friends">Friends</button><button type="button" data-t="free">Free time</button></div>' +
+            '<div class="sh-pane" id="shPane"></div>';
+          pane = body.querySelector('#shPane'); seg = body.querySelector('.sh-tabs');
+          function mark() {
+            var b = seg.querySelectorAll('button'), i;
+            for (i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', b[i].getAttribute('data-t') === cur ? 'true' : 'false');
+          }
+          function draw() {
+            gen++;
+            if (cur === 'send') drawSend(pane);
+            else if (cur === 'friends') drawFriends(pane);
+            else drawFree(pane, S);
+          }
+          seg.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('button') : null;
+            if (!b) return;
+            cur = b.getAttribute('data-t'); mark(); draw();
+          });
+          mark(); draw();
+        }
+      });
+    }
+
+    /* ---------------- Send ---------------- */
+    function drawSend(pane) {
+      var classes = CT.classes(), name = shStore.get('name', ''), withNotes = !!shStore.get('notes', false), link = '', msg = 'Here\u2019s my timetable for this semester. Tap to add it to yours:';
+      var el = {}, timer = 0, seq = 0;
+      if (!classes.length) {
+        pane.innerHTML = '<p class="ct-empty">You have no classes yet. Add a few, then come back to send your timetable.</p>';
+        return;
+      }
+      if (typeof name !== 'string') name = '';
+      pane.innerHTML =
+        '<p class="ct-muted sh-lead">Your timetable travels inside the link. Nothing is uploaded.</p>' +
+        '<label class="sh-lab" for="shName">Your name (optional)</label>' +
+        '<input id="shName" type="text" maxlength="40" autocomplete="off" placeholder="So your friends know whose it is">' +
+        '<label class="switch sh-sw"><input type="checkbox" id="shNotes"><span class="track"></span><span>Include my class notes</span></label>' +
+        '<label class="sh-lab" for="shLink">Your link</label>' +
+        '<input id="shLink" type="text" readonly spellcheck="false">' +
+        '<p class="ct-muted sh-sum" id="shSum" aria-live="polite"></p>' +
+        '<div class="sh-actions"><button type="button" class="btn" id="shShare" hidden>Share\u2026</button>' +
+        '<a class="btn" id="shWa" target="_blank" rel="noopener">WhatsApp</a>' +
+        '<button type="button" class="btn ghost" id="shCopy">Copy link</button></div>';
+      el.name = pane.querySelector('#shName'); el.notes = pane.querySelector('#shNotes'); el.link = pane.querySelector('#shLink');
+      el.sum = pane.querySelector('#shSum'); el.share = pane.querySelector('#shShare'); el.wa = pane.querySelector('#shWa'); el.copy = pane.querySelector('#shCopy');
+      el.name.value = name; el.notes.checked = withNotes;
+      if (typeof navigator.share === 'function') el.share.hidden = false;
+      function buttons(on) {
+        el.copy.disabled = !on; el.share.disabled = !on;
+        if (on) { el.wa.removeAttribute('aria-disabled'); el.wa.href = 'https://wa.me/?text=' + encodeURIComponent(msg + ' ' + link); }
+        else { el.wa.setAttribute('aria-disabled', 'true'); el.wa.removeAttribute('href'); }
+      }
+      async function make() {
+        var n = ++seq, str;
+        el.sum.textContent = 'Making your link\u2026'; buttons(false);
+        str = await shEncode(shPack(classes, name, withNotes), { CompressionStream: window.CompressionStream });
+        if (n !== seq || !pane.contains(el.sum)) return;
+        if (str.length > SH_MAX_LINK) { link = ''; el.link.value = ''; el.sum.textContent = 'That is too much for one link. Try leaving the notes out.'; return; }
+        link = shLinkBase() + '#share=' + str;
+        el.link.value = link;
+        el.sum.textContent = classes.length + (classes.length === 1 ? ' class' : ' classes') + ' \u00b7 the link is ' + link.length + ' characters';
+        buttons(true);
+      }
+      function later() { clearTimeout(timer); timer = setTimeout(make, 150); }
+      el.name.addEventListener('input', function () { name = shText(el.name.value, 40); shStore.set('name', name); later(); });
+      el.notes.addEventListener('change', function () { withNotes = el.notes.checked; shStore.set('notes', withNotes); later(); });
+      el.link.addEventListener('focus', function () { el.link.select(); });
+      el.share.addEventListener('click', function () {
+        if (!link) return;
+        try {
+          navigator.share({ title: 'My class timetable', text: msg, url: link }).then(null, function (e) { if (!e || e.name !== 'AbortError') copyLink(); });
+        } catch (e2) { copyLink(); }
+      });
+      el.wa.addEventListener('click', function (e) { if (!link) e.preventDefault(); });
+      el.copy.addEventListener('click', function () { copyLink(); });
+      function copyLink() {
+        function fallback() {
+          var ok = false;
+          try { el.link.focus(); el.link.select(); el.link.setSelectionRange(0, 99999); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          CT.say(ok ? 'Link copied' : 'Press and hold the link to copy it', ok ? '' : 'warn');
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function () { CT.say('Link copied'); }, fallback);
+        else fallback();
+      }
+      make();
+    }
+
+    /* ---------------- Friends ---------------- */
+    function drawFriends(pane) {
+      var fr = shFriends();
+      if (!fr.length) {
+        pane.innerHTML = '<p class="ct-empty">No friends saved yet.</p>' +
+          '<p class="ct-muted">When someone sends you their timetable link, open it and tap <b>Save as a friend</b>. Then you can find time you are all free, right here.</p>';
+        return;
+      }
+      pane.innerHTML = '<div class="sh-friends">' + fr.map(function (f, i) {
+        return '<div class="ct-card sh-friend"><input type="text" class="sh-fname" data-i="' + i + '" value="' + esc(f.name) + '" maxlength="40" aria-label="Friend\u2019s name">' +
+          '<span class="ct-muted">' + f.classes.length + (f.classes.length === 1 ? ' class' : ' classes') + '</span>' +
+          '<button type="button" class="btn ghost small" data-rm="' + i + '">Remove</button></div>';
+      }).join('') + '</div><p class="ct-muted sh-sum">Friends are saved on this device only.</p>';
+      pane.querySelector('.sh-friends').addEventListener('change', function (e) {
+        var t = e.target, i = t && t.getAttribute ? t.getAttribute('data-i') : null, list = shFriends(), n;
+        if (i == null || !list[+i]) return;
+        n = shText(t.value, 40);
+        if (!n) { t.value = list[+i].name; return; }
+        list[+i].name = n; shStore.set('friends', list);
+      });
+      pane.querySelector('.sh-friends').addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-rm]') : null, list, gone;
+        if (!b) return;
+        list = shFriends(); gone = list.splice(+b.getAttribute('data-rm'), 1);
+        shStore.set('friends', list);
+        CT.say('Removed ' + (gone[0] ? gone[0].name : 'friend'));
+        drawFriends(pane);
+      });
+    }
+
+    /* ---------------- Free time ---------------- */
+    function drawFree(pane, S) {
+      var mine = CT.classes(), fr = shFriends(), people = [], i, html, r = null, endOk = false;
+      try { r = CT.range(); endOk = !!(r && r.end && r.end.getTime && !isNaN(r.end.getTime())); } catch (e) { endOk = false; }
+      if (mine.length) people.push({ id: 'me', name: 'Me', classes: mine });
+      for (i = 0; i < fr.length; i++) people.push({ id: fr[i].id, name: fr[i].name, classes: fr[i].classes });
+      for (i = 0; i < people.length; i++) { if (!S.who.hasOwnProperty(people[i].id)) S.who[people[i].id] = true; }
+      function opts(from, to, sel) {
+        var o = '', m;
+        for (m = from; m <= to; m += 30) o += '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + esc(fmt12(shHM(m))) + '</option>';
+        return o;
+      }
+      html = '<div class="ct-sec"><h3 class="ct-h3">Who</h3>';
+      if (people.length) {
+        html += '<div class="sh-who">' + people.map(function (p) {
+          return '<label class="sh-chk"><input type="checkbox" data-who="' + esc(p.id) + '"' + (S.who[p.id] ? ' checked' : '') + '><span>' + esc(p.name) + '</span></label>';
+        }).join('') + '</div>';
+      } else html += '<p class="ct-muted">Nobody has classes yet, so every hour is free.</p>';
+      if (!fr.length) html += '<p class="ct-muted sh-sum">Save a friend\u2019s timetable to find time you are both free.</p>';
+      html += '</div><div class="ct-sec"><h3 class="ct-h3">When</h3><div class="ct-row sh-sel">' +
+        '<label class="sh-lab sh-in">From <select id="shFrom">' + opts(300, 1290, S.from) + '</select></label>' +
+        '<label class="sh-lab sh-in">To <select id="shTo">' + opts(360, 1380, S.to) + '</select></label></div>' +
+        '<div class="ct-row"><span class="ct-seg" id="shMin" role="group" aria-label="Shortest free time">' +
+        [30, 60, 90].map(function (m) { return '<button type="button" data-m="' + m + '" aria-pressed="' + (S.min === m) + '">' + m + ' min</button>'; }).join('') + '</span>' +
+        '<label class="switch sh-sw"><input type="checkbox" id="shWk"' + (S.weekend ? ' checked' : '') + '><span class="track"></span><span>Include weekends</span></label></div></div>' +
+        '<div class="ct-sec"><h3 class="ct-h3">Free together</h3><div id="shRes"></div>' +
+        (endOk ? '<label class="switch sh-sw"><input type="checkbox" id="shRep"' + (S.repeat ? ' checked' : '') + '><span class="track"></span><span>Repeat study blocks every week until the semester ends</span></label>' : '') +
+        '<p class="ct-muted sh-sum">This uses your weekly timetable. One-off changes are not included.</p></div>';
+      pane.innerHTML = '<div class="sh-free">' + html + '</div>';
+      var root = pane.firstChild, res = root.querySelector('#shRes'), blocks = [];
+      function calc() {
+        var lists = [], k, days = S.weekend ? [1, 2, 3, 4, 5, 6, 0] : [1, 2, 3, 4, 5], out, h = '', d, b, any = false;
+        for (k = 0; k < people.length; k++) { if (S.who[people[k].id]) lists.push(people[k].classes); }
+        out = shFree(lists, { from: S.from, to: S.to, min: S.min, days: days });
+        blocks = [];
+        for (k = 0; k < out.length; k++) {
+          d = out[k];
+          h += '<div class="ct-card sh-day"><b class="sh-dn">' + SH_LONG[d.day] + '</b>';
+          if (!d.blocks.length) h += '<span class="ct-muted">No time that suits everyone</span>';
+          for (b = 0; b < d.blocks.length; b++) {
+            any = true; blocks.push({ day: d.day, s: d.blocks[b].s, e: d.blocks[b].e });
+            h += '<div class="sh-block"><span class="sh-t">' + esc(fmt12(shHM(d.blocks[b].s))) + ' \u2013 ' + esc(fmt12(shHM(d.blocks[b].e))) +
+              ' <span class="ct-muted">' + shDur(d.blocks[b].e - d.blocks[b].s) + '</span></span>' +
+              '<button type="button" class="btn ghost small" data-b="' + (blocks.length - 1) + '">Add study block</button></div>';
+          }
+          h += '</div>';
+        }
+        res.innerHTML = '<div class="sh-days">' + h + '</div>' + (any ? '' : '<p class="ct-muted">Nothing fits. Try a wider window or a shorter minimum.</p>');
+      }
+      root.addEventListener('change', function (e) {
+        var t = e.target, id = t.getAttribute ? t.getAttribute('data-who') : null, f, to;
+        if (id != null) S.who[id] = !!t.checked;
+        else if (t.id === 'shWk') S.weekend = !!t.checked;
+        else if (t.id === 'shRep') { S.repeat = !!t.checked; return; }
+        else if (t.id === 'shFrom') { S.from = +t.value; if (S.from >= S.to) S.to = Math.min(S.from + 60, 1380); root.querySelector('#shTo').value = S.to; }
+        else if (t.id === 'shTo') { S.to = +t.value; if (S.to <= S.from) S.from = Math.max(S.to - 60, 300); root.querySelector('#shFrom').value = S.from; }
+        calc();
+      });
+      root.querySelector('#shMin').addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button') : null, all, k;
+        if (!b) return;
+        S.min = +b.getAttribute('data-m');
+        all = this.querySelectorAll('button');
+        for (k = 0; k < all.length; k++) all[k].setAttribute('aria-pressed', all[k] === b ? 'true' : 'false');
+        calc();
+      });
+      res.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-b]') : null, x, first, until = '', ics, now = new Date();
+        if (!b) return;
+        x = blocks[+b.getAttribute('data-b')];
+        if (!x) return;
+        first = shNextDate(now, x.day, shHM(x.s));
+        if (!first) return;
+        if (S.repeat && endOk && r.end > first) until = ymd(r.end);
+        ics = shIcs({ uid: 'study-' + ymd(first) + shHM(x.s).replace(':', '') + '-' + x.day + '@class-timetable', stamp: now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''),
+          date: ymd(first), start: shHM(x.s), end: shHM(x.e), day: x.day, until: until, lead: CT.lead(), title: 'Study block', notes: 'Time when everyone you picked is free.' });
+        Promise.resolve(CT.saveFile('study-block-' + SH_SHORT[x.day].toLowerCase() + '.ics', ics, 'text/calendar')).then(function (how) {
+          if (how === 'saved') CT.say('Study block saved. Open it to add it to your calendar.');
+          else if (how === 'shared') CT.say('Study block ready to add to your calendar');
+        });
+      });
+      calc();
+    }
+
+    /* ---------------- Receive ---------------- */
+    async function shReceive(raw) {
+      var res = await shDecode(raw, { DecompressionStream: window.DecompressionStream });
+      CT.whenLoaded(function () { showReceived(res); });
+    }
+    function showReceived(res) {
+      if (!res.ok) {
+        CT.sheet({
+          title: 'That link didn\u2019t work', size: 'md', focus: '#shOk',
+          render: function (body, api) {
+            body.innerHTML = '<p>' + esc(SH_WHY[res.why] || SH_WHY.damaged) + '</p><div class="sh-actions"><button type="button" class="btn" id="shOk">Close</button></div>';
+            body.querySelector('#shOk').addEventListener('click', function () { api.close(); });
+          }
+        });
+        return;
+      }
+      CT.sheet({
+        title: res.name ? res.name + '\u2019s timetable' : 'A timetable for you', kicker: 'Sent to you', size: 'lg', focus: '#shAdd',
+        render: function (body, api) {
+          var have = CT.classes(), list = res.classes.slice(), i, k, html = '', busy = false;
+          list.sort(function (a, b) {
+            var da = SH_ORDER.indexOf(a.days[0]), db = SH_ORDER.indexOf(b.days[0]);
+            return da - db || (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+          });
+          for (i = 0; i < list.length; i++) {
+            list[i].dup = false;
+            for (k = 0; k < have.length; k++) { if (shSame(list[i], have[k])) list[i].dup = true; }
+            list[i].on = !list[i].dup;
+          }
+          for (i = 0; i < list.length; i++) {
+            html += '<label class="qk-item ct-card"><input type="checkbox" class="qk-ck" data-i="' + i + '"' + (list[i].on ? ' checked' : '') + ' aria-label="Add ' + esc(list[i].title) + '">' +
+              '<span class="qk-main"><b class="qk-t">' + esc(list[i].title) + '</b>' +
+              '<span class="qk-meta">' + esc(shDays(list[i].days)) + ' \u00b7 ' + esc(fmt12(list[i].start)) + ' \u2013 ' + esc(fmt12(list[i].end)) + '</span>' +
+              (list[i].venue ? '<span class="qk-venue">' + esc(list[i].venue) + '</span>' : '') +
+              (list[i].dup ? '<span class="ct-chips">' + CT.chipHtml('Already yours', 'warn') + '</span>' : '') + '</span></label>';
+          }
+          body.innerHTML = '<p class="ct-muted sh-lead">' + list.length + (list.length === 1 ? ' class' : ' classes') + '. Tick the ones you want.</p>' +
+            '<div class="qk-out sh-got">' + html + '</div>' +
+            '<div class="sh-actions"><button type="button" class="btn" id="shAdd" disabled>Add 0 classes</button><button type="button" class="btn ghost" id="shNot">Not now</button></div>' +
+            '<div class="sh-fr"><label class="sh-lab" for="shFName">Save them as a friend, to find free time together</label>' +
+            '<div class="ct-row"><input id="shFName" type="text" maxlength="40" placeholder="Their name" autocomplete="off"><button type="button" class="btn ghost" id="shSave">Save as a friend</button></div></div>';
+          var add = body.querySelector('#shAdd'), fname = body.querySelector('#shFName');
+          fname.value = res.name || '';
+          function count() {
+            var n = 0, j;
+            for (j = 0; j < list.length; j++) { if (list[j].on) n++; }
+            add.textContent = 'Add ' + n + (n === 1 ? ' class' : ' classes'); add.disabled = busy || n === 0;
+            return n;
+          }
+          body.querySelector('.sh-got').addEventListener('change', function (e) {
+            var t = e.target, j = t && t.getAttribute ? t.getAttribute('data-i') : null;
+            if (j == null || !list[+j]) return;
+            list[+j].on = !!t.checked; count();
+          });
+          body.querySelector('#shNot').addEventListener('click', function () { api.close(); });
+          body.querySelector('#shSave').addEventListener('click', function () {
+            var n = shText(fname.value, 40), fr = shFriends(), j, rec, found = -1;
+            if (!n) { CT.say('Type their name first', 'warn'); fname.focus(); return; }
+            rec = { id: 'f' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), name: n, at: Date.now(), classes: res.classes.map(function (c) { return { title: c.title, days: c.days.slice(), start: c.start, end: c.end }; }) };
+            for (j = 0; j < fr.length; j++) { if (fr[j].name.toLowerCase() === n.toLowerCase()) found = j; }
+            if (found >= 0) { rec.id = fr[found].id; fr[found] = rec; }
+            else if (fr.length >= 10) { CT.say('You can keep 10 friends. Remove one first.', 'warn'); return; }
+            else fr.push(rec);
+            shStore.set('friends', fr);
+            CT.say(found >= 0 ? 'Updated ' + n : 'Saved ' + n + ' as a friend');
+          });
+          add.addEventListener('click', async function () {
+            var n = 0, bad = 0, base = CT.classes().length, j, c;
+            busy = true; count();
+            for (j = 0; j < list.length; j++) {
+              c = list[j];
+              if (!c.on) continue;
+              try {
+                await saveClass(normalize(newId(), { title: c.title, days: c.days.slice(), start: c.start, end: c.end, venue: c.venue, address: c.address, notes: c.notes, color: c.color }));
+                n++;
+              } catch (err) { bad++; }
+            }
+            busy = false;
+            if (n) CT.refresh();
+            if (!bad) { api.close(); CT.say('Added ' + n + (n === 1 ? ' class' : ' classes')); }
+            else { CT.say(n + ' added, ' + bad + ' didn\u2019t save. Try again.', 'warn'); count(); }
+          });
+          count();
+        }
+      });
+    }
+
+    CT.tool({ id: 'share', label: 'Share', icon: SH_ICON, hint: 'Send your timetable, find free time together', order: 50, open: function () { openShare('send'); } });
+    CT.route('share', function (raw) {
+      if (!raw) { CT.whenLoaded(function () { openShare('send'); }); return; }
+      shReceive(raw).then(null, function () { CT.whenLoaded(function () { showReceived({ ok: false, why: 'damaged' }); }); });
+    });
   })();
   /* ===== MODULE share: end ===== */
 
