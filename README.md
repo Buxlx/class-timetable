@@ -34,7 +34,7 @@ Until step 3 is done, the page still works. The "Read my schedules" button just 
 | --- | --- |
 | `public/index.html` | The whole page (styles and code in one file) |
 | `netlify/functions/read-schedule.mts` | The server function that holds the key |
-| `test/read-schedule.test.mts` | Tests for the function with Google mocked. Run `npm test` (Node 22.6+) |
+| `test/` | Tests for the key-hiding function (Google mocked) and for the logic of the extra tools. Run `npm test` (Node 22.6+) |
 | `netlify.toml` | Publish folder, functions folder, security headers |
 
 ## Pop-up calendar and alerts
@@ -66,6 +66,19 @@ While a date or time picker is open, the water inside it reacts to the phone's m
 - **Where it does not work:** a page shown inside another page's frame (for example a preview window) may not be allowed to read motion. Open the site on its own to try it.
 
 What it saves in the browser: `ct.motion` (`"on"` or `"off"`), `ct.motionSeen` (this device sent a reading) and `ct.motionHint` (the first-time tip was shown). To tune it, look for `WM_FILL` (how much of the card the water fills) in `public/index.html`.
+
+## Extra tools
+
+A row of tools sits under the next-class banner.
+
+- **Quick add.** Type classes the way you would text them, one per line: `STAT 111 mon wed 8-9:30 NNB 201`.
+  It understands `mon-fri`, `MWF`, `T/Th`, 12 and 24 hour times and "2pm for 3 hours", and shows a preview
+  (with duplicate and clash warnings) before anything is saved. `/#add` opens it.
+- **Share.** Send your timetable as a link (WhatsApp, share sheet or copy). The classes travel inside the
+  link after the `#`, so nothing is uploaded and there is no account. The person who opens it ticks the
+  classes to add. Save friends to see when everyone is free and download a study block for your calendar.
+- **Now.** A water tank that is full before your first class and drains as you sit through the day, with the
+  countdown, venue and directions. `/#now` opens it. It can keep the screen on and lean with your phone.
 
 ## Notes
 
