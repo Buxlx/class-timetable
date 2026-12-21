@@ -876,6 +876,59 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
 /* ===== MODULE days css: end ===== */
 
 /* ===== MODULE tide css: begin ===== */
+.td { max-width: 880px; margin: 0 auto; }
+.td-greet { margin: 0 0 14px; font-size: 20px; }
+.td-greet span { font-size: 13px; margin-left: 6px; }
+.td-grid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.td-tank { position: relative; height: 440px; overflow: hidden; border-radius: 44px; border: 1px solid var(--line); background: var(--surface-2); box-shadow: inset 0 2px 18px rgba(20, 40, 90, .12); isolation: isolate; }
+.td-water { position: absolute; left: 0; right: 0; top: 0; bottom: 0; transition: transform 1.4s cubic-bezier(.22, .9, .3, 1); }
+.td-tank.is-empty .td-water { visibility: hidden; }
+.td-lean { position: absolute; left: -30%; right: -30%; top: 0; bottom: -20%; transform-origin: 50% 0; transition: transform .28s ease-out; }
+.td-wave { position: absolute; left: 0; top: -13px; width: 200%; height: 15px; fill: var(--accent); }
+.td-w1 { opacity: .42; top: -19px; animation: td-roll 9s linear infinite reverse; }
+.td-w2 { opacity: .78; animation: td-roll 6s linear infinite; }
+.td-deep { position: absolute; left: 0; right: 0; top: 2px; bottom: 0; background: var(--accent); opacity: .78; }
+.td-bub { position: absolute; bottom: 6%; width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .55); opacity: 0; animation: td-rise 7s ease-in infinite; }
+.td-b0 { left: 16%; } .td-b1 { left: 31%; width: 6px; height: 6px; animation-delay: 2.1s; } .td-b2 { left: 48%; width: 12px; height: 12px; animation-delay: 4.4s; }
+.td-b3 { left: 63%; width: 7px; height: 7px; animation-delay: 1.2s; } .td-b4 { left: 74%; animation-delay: 5.6s; } .td-b5 { left: 86%; width: 5px; height: 5px; animation-delay: 3.3s; }
+@keyframes td-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes td-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .8; } 100% { transform: translateY(-190px); opacity: 0; } }
+.td-read { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; padding: 14px 20px; min-width: 190px; border-radius: 26px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(20, 40, 90, .2); text-align: center; }
+.td-read b { font-size: 46px; line-height: 1.05; letter-spacing: -.02em; }
+.td-read span { font-size: 13px; color: var(--muted); }
+.td-info { display: grid; gap: 16px; min-width: 0; }
+.td-status { display: grid; gap: 6px; justify-items: start; }
+.td-kick { font: 600 12px/1.3 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.td-title { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.td-when { font-size: 15px; }
+.td-venue { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.td-bar { justify-self: stretch; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.td-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 1s linear; }
+.td-status .td-dir { margin-top: 6px; text-decoration: none; }
+.td-info ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.td-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--line); }
+.td-dot { grid-row: 1 / span 3; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); }
+.td-rt { grid-column: 2; font-size: 12px; color: var(--muted); }
+.td-rn { grid-column: 2; font-weight: 600; overflow-wrap: anywhere; }
+.td-rv { grid-column: 2; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.td-rs { grid-column: 3; grid-row: 1 / span 3; font-size: 12px; color: var(--muted); }
+.td-row.is-now { border-color: var(--accent); background: var(--surface-2); }
+.td-row.is-now .td-dot { background: var(--accent); }
+.td-row.is-now .td-rs { color: var(--fg); font-weight: 700; }
+.td-row.is-done { opacity: .6; }
+.td-row.is-done .td-dot { background: var(--muted); border-color: var(--muted); }
+.td-opts { display: grid; gap: 12px; }
+.td-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 700px) {
+  .td-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .td-tank { height: 40vh; min-height: 250px; max-height: 420px; border-radius: 34px; }
+  .td-read b { font-size: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-wave, .td-bub { animation: none; }
+  .td-bub { display: none; }
+  .td-water, .td-lean, .td-bar i { transition: none; }
+}
 /* ===== MODULE tide css: end ===== */
 
 /* ===== MODULE quest css: begin ===== */
@@ -3497,7 +3550,253 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
 
   /* ===== MODULE tide: begin ===== */
   (function () {
-    /* tide: the Now view: a water gauge for the class day */
+    /* tide: the "Now" screen - a tank of water that drains while you sit in class */
+
+    /* td:pure begin */
+    /* busy stretches of one day in ms, overlaps counted once; a class running past midnight stops at 23:59 */
+    function tdMerge(list) {
+      var a = [], out = [], i, s, e, cap, last;
+      for (i = 0; i < list.length; i++) {
+        s = list[i].start.getTime(); e = list[i].end.getTime();
+        cap = new Date(list[i].start.getFullYear(), list[i].start.getMonth(), list[i].start.getDate(), 23, 59).getTime();
+        if (e > cap) e = cap;
+        if (e > s) a.push([s, e]);
+      }
+      a.sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; });
+      for (i = 0; i < a.length; i++) {
+        last = out[out.length - 1];
+        if (last && a[i][0] <= last[1]) { if (a[i][1] > last[1]) last[1] = a[i][1]; }
+        else out.push([a[i][0], a[i][1]]);
+      }
+      return out;
+    }
+    /* how much of today's class time is still to come */
+    function tdGauge(list, now) {
+      var m = tdMerge(list), t = now.getTime(), total = 0, left = 0, inside = false, i;
+      for (i = 0; i < m.length; i++) {
+        total += m[i][1] - m[i][0];
+        left += Math.max(0, m[i][1] - Math.max(m[i][0], t));
+        if (t >= m[i][0] && t < m[i][1]) inside = true;
+      }
+      return {
+        total: total / 60000, left: left / 60000, frac: total ? left / total : 0,
+        state: !total ? 'none' : inside ? 'during' : !left ? 'done' : t < m[0][0] ? 'before' : 'between'
+      };
+    }
+    function tdDur(min) {
+      var h, r;
+      min = Math.max(0, Math.ceil(min));
+      h = Math.floor(min / 60); r = min % 60;
+      return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min';
+    }
+    function tdGreet(hour) {
+      if (hour < 12) return ['Maakye', 'Good morning'];
+      if (hour < 17) return ['Maaha', 'Good afternoon'];
+      return ['Maadwo', 'Good evening'];
+    }
+    /* how far the water leans for a phone held at this angle (degrees) */
+    function tdLean(beta, gamma, screenAngle) {
+      var roll;
+      if (typeof beta !== 'number' || typeof gamma !== 'number' || beta !== beta || gamma !== gamma) return null;
+      roll = screenAngle === 90 ? beta : (screenAngle === -90 || screenAngle === 270) ? -beta : screenAngle === 180 ? -gamma : gamma;
+      return -Math.max(-14, Math.min(14, roll * 0.5));
+    }
+    /* td:pure end */
+
+    var TD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7s6.5 7 6.5 11.8a6.5 6.5 0 0 1-13 0C5.5 9.7 12 2.7 12 2.7z"/><path d="M8.5 15c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0"/></svg>';
+    var TD_DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var TD_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var TD_WAVE = 'M0 10 Q25 0 50 10 T100 10 T150 10 T200 10 T250 10 T300 10 T350 10 T400 10 V20 H0 Z';
+    var tdStore = CT.store('tide');
+    var TD = { open: false, el: null, lock: null, keep: false, tilt: false, listening: false, heard: false, wait: 0, said: '', html: '' };
+
+    function tdClock(d) { return fmt12(pad(d.getHours()) + ':' + pad(d.getMinutes())); }
+    function tdDate(d) { return TD_DAY[d.getDay()] + ' ' + d.getDate() + ' ' + TD_MON[d.getMonth()]; }
+    function tdDirections(s) {
+      if (!s.venue && !s.address) return '';
+      return '<a class="btn small td-dir" href="' + esc(dirUrl(s)) + '" target="_blank" rel="noopener">Directions</a>';
+    }
+    function tdVenue(s) { return s.venue ? '<span class="td-venue">' + esc(s.venue) + '</span>' : ''; }
+
+    function tdStatus(list, g, now) {
+      var cur = [], next = null, later, i, s, done, html;
+      for (i = 0; i < list.length; i++) {
+        if (list[i].start <= now && list[i].end > now) cur.push(list[i]);
+        else if (!next && list[i].start > now) next = list[i];
+      }
+      if (cur.length) {
+        s = cur[0]; done = Math.max(0, Math.min(1, (now - s.start) / (s.end - s.start)));
+        return {
+          say: 'In ' + s.title + ', ends in ' + tdDur((s.end - now) / 60000),
+          html: '<span class="td-kick">In class now' + (cur.length > 1 ? ' \u00b7 and ' + (cur.length - 1) + ' more' : '') + '</span><b class="td-title">' + esc(s.title) + '</b>' +
+            '<span class="td-when">ends in <strong>' + tdDur((s.end - now) / 60000) + '</strong> \u00b7 at ' + esc(tdClock(s.end)) + '</span>' + tdVenue(s) +
+            '<span class="td-bar" aria-hidden="true"><i style="width:' + (done * 100).toFixed(1) + '%"></i></span>' + tdDirections(s)
+        };
+      }
+      if (next) {
+        return {
+          say: 'Next, ' + next.title + ' in ' + tdDur((next.start - now) / 60000),
+          html: '<span class="td-kick">Next up</span><b class="td-title">' + esc(next.title) + '</b>' +
+            '<span class="td-when">in <strong>' + tdDur((next.start - now) / 60000) + '</strong> \u00b7 at ' + esc(tdClock(next.start)) + '</span>' + tdVenue(next) + tdDirections(next)
+        };
+      }
+      later = CT.nextSession(now, { days: 45, upcoming: true });
+      if (!later && !list.length && !CT.classes().length) {
+        return { say: 'No classes yet', html: '<span class="td-kick">Nothing here yet</span><b class="td-title">Add a class and it will show up here</b>' };
+      }
+      html = '<span class="td-kick">' + (g.state === 'done' ? 'Done for today' : 'No classes today') + '</span>';
+      if (later) {
+        html += '<b class="td-title">' + esc(later.title) + '</b><span class="td-when">Next: ' + esc(tdDate(later.start)) + ' at ' + esc(tdClock(later.start)) + '</span>' + tdVenue(later) + tdDirections(later);
+      } else html += '<b class="td-title">Nothing coming up in the next few weeks</b>';
+      return { say: (g.state === 'done' ? 'Done for today' : 'No classes today') + (later ? '. Next, ' + later.title + ' on ' + tdDate(later.start) : ''), html: html };
+    }
+
+    function tdUpdate() {
+      var el = TD.el, now = new Date(), list, g, st, pct, greet, rows = '', i, s, state, water;
+      if (!TD.open || !el) return;
+      if (!CT.loaded()) { TD.html = ''; el.status.innerHTML = '<span class="td-kick">One moment</span><b class="td-title">Loading your timetable\u2026</b>'; return; }
+      list = CT.sessions(now).slice().sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+      g = tdGauge(list, now);
+      st = tdStatus(list, g, now);
+      pct = Math.round(g.frac * 100);
+      if (g.left > 0 && pct === 0) pct = 1;
+      greet = tdGreet(now.getHours());
+      el.greet.innerHTML = '<b>' + greet[0] + '</b> <span class="ct-muted">' + greet[1] + '</span>';
+      el.kicker(tdDate(now));
+      water = g.state === 'none' ? 0 : g.frac;
+      el.water.style.transform = 'translateY(' + ((1 - water) * 100).toFixed(2) + '%)';
+      el.tank.classList.toggle('is-empty', water <= 0);
+      el.tank.setAttribute('data-frac', water.toFixed(3));
+      el.tank.setAttribute('data-state', g.state);
+      el.tank.setAttribute('aria-label', g.total ? pct + ' percent of today\u2019s class time is left' : 'No class time today');
+      el.pct.textContent = g.total ? pct + '%' : '\u2013';
+      el.left.textContent = !g.total ? 'no classes today' : g.left > 0 ? tdDur(g.left) + ' of class left' : 'done for today';
+      if (TD.html !== st.html) {
+        TD.html = st.html;
+        var had = el.status.contains(document.activeElement);
+        el.status.innerHTML = st.html;
+        if (had && el.status.querySelector('a')) el.status.querySelector('a').focus();
+      }
+      if (st.say !== TD.said) { TD.said = st.say; el.live.textContent = st.say; }
+      for (i = 0; i < list.length; i++) {
+        s = list[i]; state = s.end <= now ? 'done' : s.start <= now ? 'now' : 'later';
+        rows += '<li class="td-row is-' + state + '"' + (state === 'now' ? ' aria-current="true"' : '') + '><span class="td-dot" aria-hidden="true"></span>' +
+          '<span class="td-rt">' + esc(tdClock(s.start)) + ' \u2013 ' + esc(tdClock(s.end)) + '</span><span class="td-rn">' + esc(s.title) + '</span>' +
+          (s.venue ? '<span class="td-rv">' + esc(s.venue) + '</span>' : '') + '<span class="td-rs">' + (state === 'done' ? 'Done' : state === 'now' ? 'Now' : 'Later') + '</span></li>';
+      }
+      el.list.innerHTML = rows ? '<h3 class="ct-h3">Today</h3><ol>' + rows + '</ol>' : '';
+    }
+
+    /* ---- keep the screen on ---- */
+    function tdCanLock() { return !!(navigator.wakeLock && navigator.wakeLock.request); }
+    function tdAcquire() {
+      if (!TD.open || !TD.keep || TD.lock || document.hidden || !tdCanLock()) return;
+      TD.lock = 'asking';
+      navigator.wakeLock.request('screen').then(function (l) {
+        if (!TD.open || !TD.keep) { TD.lock = null; l.release(); return; }
+        TD.lock = l;
+        if (l.addEventListener) l.addEventListener('release', function () { if (TD.lock === l) TD.lock = null; });
+      }, function () {
+        TD.lock = null; TD.keep = false;
+        if (TD.el && TD.el.keep) TD.el.keep.checked = false;
+        CT.say('Your phone would not keep the screen on', 'warn');
+      });
+    }
+    function tdRelease() {
+      var l = TD.lock;
+      if (l && l !== 'asking') { TD.lock = null; l.release().then(null, function () { }); }
+    }
+
+    /* ---- the water leans with the phone ---- */
+    function tdCanTilt() { return !!window.DeviceOrientationEvent && !reducedMotion(); }
+    function tdOri(e) {
+      var o = window.screen && window.screen.orientation, lean = tdLean(e.beta, e.gamma, o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0));
+      if (lean != null) TD.heard = true;
+      if (lean != null && TD.el) TD.el.lean.style.transform = 'rotate(' + lean.toFixed(1) + 'deg)';
+    }
+    function tdListen() {
+      if (TD.listening || !TD.open || !TD.tilt || !tdCanTilt()) return;
+      TD.listening = true;
+      window.addEventListener('deviceorientation', tdOri);
+    }
+    function tdUnlisten() {
+      if (!TD.listening) return;
+      TD.listening = false;
+      window.removeEventListener('deviceorientation', tdOri);
+      if (TD.el) TD.el.lean.style.transform = '';
+    }
+    /* iPhones only share motion after a yes, asked from a tap. Listen first: many phones just start sending,
+       and some browsers answer "denied" yet send anyway, so only give up if nothing has arrived */
+    function tdAskTilt() {
+      var D = window.DeviceOrientationEvent, ask = null;
+      TD.heard = false; clearTimeout(TD.wait);
+      tdListen();
+      if (!D || typeof D.requestPermission !== 'function') return;
+      try { ask = D.requestPermission(); } catch (e) { ask = null; }
+      if (!ask || !ask.then) return;
+      ask.then(function (r) {
+        if (r !== 'denied') return;
+        TD.wait = setTimeout(function () {
+          if (!TD.open || !TD.tilt || TD.heard) return;
+          TD.tilt = false; tdStore.set('tilt', false); tdUnlisten();
+          if (TD.el && TD.el.tilt) TD.el.tilt.checked = false;
+          CT.say('Motion is switched off for this page', 'warn');
+        }, 1200);
+      }, function () { /* not asked from a tap: the water just stays level */ });
+    }
+
+    function tdClose() {
+      TD.open = false; TD.keep = false; clearTimeout(TD.wait); tdRelease(); tdUnlisten(); TD.el = null; TD.said = ''; TD.html = '';
+    }
+    function openTide() {
+      CT.sheet({
+        title: 'Now', kicker: tdDate(new Date()), size: 'full', onClose: tdClose,
+        render: function (body, api) {
+          var bubbles = '', i;
+          for (i = 0; i < 6; i++) bubbles += '<span class="td-bub td-b' + i + '"></span>';
+          body.innerHTML =
+            '<div class="td"><p class="td-greet" id="tdGreet"></p><div class="td-grid">' +
+            '<div class="td-tank" id="tdTank" role="img" aria-label="Today\u2019s class time">' +
+            '<div class="td-water" id="tdWater"><div class="td-lean" id="tdLean">' +
+            '<svg class="td-wave td-w1" viewBox="0 0 400 20" preserveAspectRatio="none" aria-hidden="true"><path d="' + TD_WAVE + '"/></svg>' +
+            '<svg class="td-wave td-w2" viewBox="0 0 400 20" preserveAspectRatio="none" aria-hidden="true"><path d="' + TD_WAVE + '"/></svg>' +
+            '<div class="td-deep"></div></div>' + bubbles + '</div>' +
+            '<div class="td-read" aria-hidden="true"><b id="tdPct"></b><span id="tdLeft"></span></div></div>' +
+            '<div class="td-info"><div class="ct-card td-status" id="tdStatus"></div><p class="td-sr" id="tdLive" aria-live="polite"></p>' +
+            '<div id="tdList"></div><div class="td-opts">' +
+            (tdCanLock() ? '<label class="switch"><input type="checkbox" id="tdKeep"><span class="track"></span><span>Keep the screen on</span></label>' : '') +
+            (tdCanTilt() ? '<label class="switch"><input type="checkbox" id="tdTilt"><span class="track"></span><span>Water moves with my phone</span></label>' : '') +
+            '</div></div></div></div>';
+          TD.el = {
+            greet: body.querySelector('#tdGreet'), tank: body.querySelector('#tdTank'), water: body.querySelector('#tdWater'), lean: body.querySelector('#tdLean'),
+            pct: body.querySelector('#tdPct'), left: body.querySelector('#tdLeft'), status: body.querySelector('#tdStatus'), live: body.querySelector('#tdLive'),
+            list: body.querySelector('#tdList'), keep: body.querySelector('#tdKeep'), tilt: body.querySelector('#tdTilt'),
+            kicker: function (t) { api.setKicker(t); }
+          };
+          TD.open = true; TD.keep = false; TD.said = ''; TD.html = '';
+          TD.tilt = !!tdStore.get('tilt', false) && tdCanTilt();
+          if (TD.el.keep) TD.el.keep.addEventListener('change', function () { TD.keep = this.checked; if (TD.keep) tdAcquire(); else tdRelease(); });
+          if (TD.el.tilt) {
+            TD.el.tilt.checked = TD.tilt;
+            TD.el.tilt.addEventListener('change', function () {
+              TD.tilt = this.checked; tdStore.set('tilt', TD.tilt);
+              if (TD.tilt) tdAskTilt(); else tdUnlisten();
+            });
+          }
+          tdUpdate();
+          if (TD.tilt) tdAskTilt();
+        }
+      });
+    }
+
+    CT.on('tick', tdUpdate);
+    CT.on('render', tdUpdate);
+    document.addEventListener('visibilitychange', function () {
+      if (!TD.open) return;
+      if (document.hidden) tdRelease(); else { tdAcquire(); tdUpdate(); }
+    });
+    CT.tool({ id: 'tide', label: 'Now', icon: TD_ICON, hint: 'Your class day at a glance', order: 30, open: openTide });
+    CT.route('now', function () { CT.whenLoaded(openTide); });
   })();
   /* ===== MODULE tide: end ===== */
 
