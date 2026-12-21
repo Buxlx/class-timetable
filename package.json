@@ -2,6 +2,6 @@
   "name": "class-timetable",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --experimental-strip-types --test test/read-schedule.test.mts" },
+  "scripts": { "test": "node --experimental-strip-types --test test/read-schedule.test.mts test/quick.test.mjs" },
   "devDependencies": { "@netlify/functions": "^2.8.0" }
 }

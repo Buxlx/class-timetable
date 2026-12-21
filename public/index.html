@@ -849,6 +849,27 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
 }
 
 /* ===== MODULE quick css: begin ===== */
+.qk-lead { margin: 0 0 14px; }
+.qk-lab { display: block; margin: 0 0 6px; font: 600 12px/1.3 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.qk-text { font-family: inherit; font-size: 16px; line-height: 1.5; min-height: 112px; resize: vertical; }
+.qk-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 18px; }
+.qk-try { min-height: 36px; max-width: 100%; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.qk-try:hover { border-color: var(--accent); }
+.qk-try:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qk-out { display: grid; gap: 10px; margin: 0 0 18px; }
+.qk-item { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.qk-ck { flex: 0 0 auto; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent); }
+.qk-main { display: grid; gap: 3px; min-width: 0; }
+.qk-t { font-size: 16px; overflow-wrap: anywhere; }
+.qk-meta { font-size: 13px; color: var(--muted); }
+.qk-venue { font-size: 13px; overflow-wrap: anywhere; }
+.qk-main .ct-chips { margin-top: 4px; }
+.qk-bad { display: grid; gap: 2px; padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line); }
+.qk-raw { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.qk-why { font-size: 13px; color: var(--fg); }
+.qk-none { margin: 0; }
+.qk-foot { margin-top: 16px; display: flex; justify-content: flex-end; }
+.qk-foot .btn[disabled] { opacity: .5; cursor: default; filter: none; transform: none; }
 /* ===== MODULE quick css: end ===== */
 
 /* ===== MODULE days css: begin ===== */
@@ -3060,6 +3081,384 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
   /* ===== MODULE quick: begin ===== */
   (function () {
     /* quick: type a class in a sentence */
+
+    /* qk:pure begin */
+    var QK_MAP = { mon: 1, monday: 1, mondays: 1, tue: 2, tues: 2, tuesday: 2, tuesdays: 2,
+      wed: 3, weds: 3, wednesday: 3, wednesdays: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, thursdays: 4,
+      fri: 5, friday: 5, fridays: 5, sat: 6, saturday: 6, saturdays: 6, sun: 0, sunday: 0, sundays: 0 };
+    var QK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+    var QK_KEYS = (function () {
+      var k = [], n;
+      for (n in QK_MAP) { if (QK_MAP.hasOwnProperty(n)) k.push(n); }
+      k.sort(function (a, b) { return b.length - a.length; });
+      return k.join('|');
+    })();
+    var QK_DAY_RANGE = new RegExp('\\b(' + QK_KEYS + ')\\s*(?:-|to|through|thru|till|until)\\s*(' + QK_KEYS + ')\\b', 'gi');
+    var QK_DAY_ONE = new RegExp('\\b(' + QK_KEYS + ')\\b', 'gi');
+    var QK_GROUP = /\b(weekdays?|weekends?|daily|every\s?day|everyday)\b/gi;
+    var QK_SLASH = /(^|[^A-Za-z])((?:M|Tu|T|W|Th|R|F|Sa|Su)(?:\/(?:M|Tu|T|W|Th|R|F|Sa|Su))+)(?![A-Za-z])/;
+    var QK_LETTERS = /(^|[^A-Za-z])(MTWThF|MTWRF|MTWTF|TTh|TTH|MWF|MW|WF|MF|TR)(?![A-Za-z])/;
+    var QK_AP = '(a\\.?m\\b\\.?|p\\.?m\\b\\.?)';
+    var QK_T = '(\\d{1,2})(?:[:.](\\d{2}))?\\s?' + QK_AP + '?';
+    var QK_RE_COMPACT = /(^|[^\d:.])(\d{4})\s?(?:-|to|until|till)\s?(\d{4})(?![\d:.])/i;
+    var QK_RE_RANGE = new RegExp('(^|[^\\d:.])' + QK_T + '\\s?(?:-|to|until|till)\\s?' + QK_T + '(?![\\d:.])', 'i');
+    var QK_RE_DUR = new RegExp('(^|[^\\d:.])' + QK_T + '\\s?(?:for\\s|\\(\\s?|,\\s?)(\\d+(?:\\.\\d+)?)\\s?(hours?|hrs?|h|minutes?|mins?|m)\\b\\)?', 'i');
+    var QK_HEAD = /^(?:course|code|subject|class|module)\b.*\b(?:days?|time|venue|room)\b/i;
+    var QK_CODE = /^([A-Za-z]{3,5})\s?(\d{3}[A-Za-z]?)(?![A-Za-z0-9])\s*(.*)$/;
+    var QK_BAD_TIME = 'That time doesn\u2019t look right.';
+    var QK_LONG = 'That class would be longer than 8 hours.';
+
+    function qkPad(n) { return (n < 10 ? '0' : '') + n; }
+    function qkHM(min) { return qkPad(Math.floor(min / 60)) + ':' + qkPad(min % 60); }
+    function qkTrim(s) {
+      var i = 0, j, t = String(s).replace(/\s+/g, ' ');
+      j = t.length;
+      while (i < j && ' ,;:|@-'.indexOf(t.charAt(i)) >= 0) i++;
+      while (j > i && ' ,;:|@-'.indexOf(t.charAt(j - 1)) >= 0) j--;
+      return t.slice(i, j);
+    }
+
+    function qkClock(hs, ms, ap, lit) {
+      var h = parseInt(hs, 10), m = ms ? parseInt(ms, 10) : 0, a = '';
+      if (ap) a = ap.charAt(0).toLowerCase();
+      if (isNaN(h) || m > 59) return null;
+      if (a) { if (h < 1 || h > 12) return null; return { h: h, m: m, ap: a, lit: false }; }
+      if (h > 23) return null;
+      return { h: h, m: m, ap: '', lit: !!lit || (hs.length === 2 && hs.charAt(0) === '0') || h >= 13 || h === 0 };
+    }
+    function qkAbs(t, ap) { return ((t.h % 12) + (ap === 'p' ? 12 : 0)) * 60 + t.m; }
+    function qkBare(t) {
+      if (t.lit) return t.h * 60 + t.m;
+      if (t.h >= 7 && t.h <= 11) return t.h * 60 + t.m;
+      if (t.h === 12) return 720 + t.m;
+      return (t.h + 12) * 60 + t.m;
+    }
+    function qkResolve(a, b) {
+      var s, e, c;
+      if (a.ap && b.ap) { s = qkAbs(a, a.ap); e = qkAbs(b, b.ap); }
+      else if (b.ap) {
+        e = qkAbs(b, b.ap);
+        if (a.lit) s = a.h * 60 + a.m;
+        else { s = ((a.h % 12) + (b.ap === 'p' ? 12 : 0)) * 60 + a.m; if (s >= e) s -= 720; }
+      } else if (a.ap) {
+        s = qkAbs(a, a.ap);
+        if (b.lit) e = b.h * 60 + b.m;
+        else { e = ((b.h % 12) + (a.ap === 'p' ? 12 : 0)) * 60 + b.m; if (e <= s) e += 720; }
+      } else {
+        s = qkBare(a);
+        if (b.lit) e = b.h * 60 + b.m;
+        else { c = (b.h % 12) * 60 + b.m; e = c > s ? c : c + 720; }
+      }
+      return { s: s, e: e };
+    }
+    function qkFinish(s, e, i, j) {
+      if (s < 0 || e > 1439 || e <= s || e - s < 15) return { err: QK_BAD_TIME, i: i, j: j };
+      if (e - s > 480) return { err: QK_LONG, i: i, j: j };
+      return { start: qkHM(s), end: qkHM(e), i: i, j: j };
+    }
+    /* find the first time in a piece of text: {start,end,i,j} | {err,i,j} | null */
+    function qkTimeFind(seg) {
+      var m, a, b, r, i, j, s, e;
+      m = QK_RE_COMPACT.exec(seg);
+      if (m) {
+        a = qkClock(m[2].slice(0, 2), m[2].slice(2), '', true);
+        b = qkClock(m[3].slice(0, 2), m[3].slice(2), '', true);
+        if (a && b) {
+          s = a.h * 60 + a.m; e = b.h * 60 + b.m;
+          if (e - s >= 15) { i = m.index + m[1].length; return qkFinish(s, e, i, m.index + m[0].length); }
+        }
+      }
+      m = QK_RE_RANGE.exec(seg);
+      if (m) {
+        i = m.index + m[1].length; j = m.index + m[0].length;
+        a = qkClock(m[2], m[3], m[4]); b = qkClock(m[5], m[6], m[7]);
+        if (!a || !b) return { err: QK_BAD_TIME, i: i, j: j };
+        r = qkResolve(a, b);
+        return qkFinish(r.s, r.e, i, j);
+      }
+      m = QK_RE_DUR.exec(seg);
+      if (m) {
+        i = m.index + m[1].length; j = m.index + m[0].length;
+        a = qkClock(m[2], m[3], m[4]);
+        if (!a) return { err: QK_BAD_TIME, i: i, j: j };
+        s = a.ap ? qkAbs(a, a.ap) : qkBare(a);
+        e = s + Math.round(parseFloat(m[5]) * (/^h/i.test(m[6]) ? 60 : 1));
+        return qkFinish(s, e, i, j);
+      }
+      return null;
+    }
+    function qkCut(s, i, j) { return s.slice(0, i) + '\u0001' + s.slice(j); }
+    function qkSpan(a, b) {
+      var out = [], k = QK_ORDER.indexOf(a), n = 0;
+      while (n < 7) { out.push(QK_ORDER[k]); if (QK_ORDER[k] === b) break; k = (k + 1) % 7; n++; }
+      return out;
+    }
+    function qkLetter(t) { return { M: 1, Tu: 2, T: 2, W: 3, Th: 4, R: 4, F: 5, Sa: 6, Su: 0 }[t]; }
+    /* days from a piece of text: {days, rest} (rest has a \u0001 where each day was) */
+    function qkDays(seg) {
+      var got = {}, found = false, rest = seg, m, k, parts, t;
+      function add(d) { got[d] = true; found = true; }
+      rest = rest.replace(QK_DAY_RANGE, function (all, a, b) {
+        var x = qkSpan(QK_MAP[a.toLowerCase()], QK_MAP[b.toLowerCase()]), n;
+        for (n = 0; n < x.length; n++) add(x[n]);
+        return '\u0001';
+      });
+      rest = rest.replace(QK_DAY_ONE, function (all, a) { add(QK_MAP[a.toLowerCase()]); return '\u0001'; });
+      rest = rest.replace(QK_GROUP, function (all, a) {
+        var w = a.toLowerCase().replace(/\s/g, ''), x = [1, 2, 3, 4, 5, 6, 0], n;
+        if (w.indexOf('weekday') === 0) x = [1, 2, 3, 4, 5];
+        else if (w.indexOf('weekend') === 0) x = [6, 0];
+        for (n = 0; n < x.length; n++) add(x[n]);
+        return '\u0001';
+      });
+      if (!found) {
+        m = QK_SLASH.exec(rest);
+        if (m) {
+          parts = m[2].split('/');
+          for (k = 0; k < parts.length; k++) add(qkLetter(parts[k]));
+          rest = qkCut(rest, m.index + m[1].length, m.index + m[0].length);
+        } else {
+          m = QK_LETTERS.exec(rest);
+          if (m) {
+            t = m[2];
+            if (t === 'MTWThF' || t === 'MTWRF' || t === 'MTWTF') { for (k = 1; k <= 5; k++) add(k); }
+            else if (t === 'TTh' || t === 'TTH' || t === 'TR') { add(2); add(4); }
+            else if (t === 'MWF') { add(1); add(3); add(5); }
+            else if (t === 'MW') { add(1); add(3); }
+            else if (t === 'WF') { add(3); add(5); }
+            else if (t === 'MF') { add(1); add(5); }
+            rest = qkCut(rest, m.index + m[1].length, m.index + m[0].length);
+          }
+        }
+      }
+      var days = [], n2;
+      for (n2 = 0; n2 < 7; n2++) { if (got[QK_ORDER[n2]]) days.push(QK_ORDER[n2]); }
+      return { days: days, rest: rest };
+    }
+    function qkTitle(t) {
+      var m = QK_CODE.exec(t);
+      if (m) return (m[1] + ' ' + m[2]).toUpperCase() + (m[3] ? ' ' + m[3] : '');
+      return t;
+    }
+    function qkVenue(v) {
+      return qkTrim(String(v).replace(/^\s*(?:venue|location|loc)\s*:\s*/i, '').replace(/^\s*(?:at|in)\s+/i, ''));
+    }
+    /* one class: {title, venue, days, start, end} or {why} */
+    function qkSeg(seg, prev) {
+      var tm = qkTimeFind(seg), rest = seg, dd, why = '', pieces, k, title = '', cand = [], first, sp, m, venue, again;
+      if (tm) rest = qkCut(seg, tm.i, tm.j);
+      dd = qkDays(rest);
+      if (tm && tm.err) why = tm.err;
+      else if (!tm && !dd.days.length) why = 'I couldn\u2019t find a day or a time.';
+      else if (!tm) why = 'I couldn\u2019t find a time.';
+      else if (!dd.days.length) why = 'I couldn\u2019t find a day.';
+      else {
+        again = qkTimeFind(dd.rest);
+        if (again && !again.err) why = 'I see two times on one line. Put a semicolon (;) between the classes.';
+      }
+      if (why) return { why: why };
+      pieces = dd.rest.split('\u0001');
+      for (k = 0; k < pieces.length; k++) pieces[k] = qkTrim(pieces[k]);
+      first = pieces[0];
+      for (k = 1; k < pieces.length; k++) { if (pieces[k]) cand.push(pieces[k]); }
+      if (first) {
+        sp = /\s*(?:,|@)\s*|\s+-\s+|\s+at\s+/i.exec(first);
+        if (sp && sp.index > 0 && sp.index + sp[0].length < first.length) {
+          title = qkTrim(first.slice(0, sp.index));
+          cand.unshift(first.slice(sp.index + sp[0].length));
+        } else title = first;
+      } else if (cand.length) {
+        m = QK_CODE.exec(cand[0]);
+        if (m) { title = m[1] + ' ' + m[2]; if (m[3]) cand[0] = m[3]; else cand.shift(); }
+        else if (!prev) { title = cand[0]; cand.shift(); }
+      }
+      venue = [];
+      for (k = 0; k < cand.length; k++) { m = qkVenue(cand[k]); if (m) venue.push(m); }
+      venue = venue.join(', ');
+      if (!title && prev) { title = prev.title; if (!venue) venue = prev.venue; }
+      if (!title) return { why: 'I couldn\u2019t find a course name.' };
+      return { title: qkTitle(title).slice(0, 80), venue: venue.slice(0, 80), days: dd.days, start: tm.start, end: tm.end };
+    }
+    function qkParseText(text) {
+      var out = { items: [], bad: [], truncated: false }, lines, i, raw, line, segs, j, prev, r, n = 0;
+      text = String(text == null ? '' : text).replace(/[\u2013\u2014\u2212]/g, '-').replace(/\u00a0/g, ' ').replace(/\r/g, '');
+      if (text.length > 5000) { text = text.slice(0, 5000); out.truncated = true; }
+      lines = text.split('\n');
+      for (i = 0; i < lines.length; i++) {
+        raw = lines[i];
+        if (!/\S/.test(raw)) continue;
+        if (n >= 60) { out.truncated = true; break; }
+        n++;
+        line = raw.replace(/^\s*(?:[-*\u2022\u00b7]|\d{1,2}[.)])\s+/, '').replace(/\t+/g, ', ').split('|').join(', ');
+        if (QK_HEAD.test(line)) continue;
+        segs = line.split(';');
+        prev = null;
+        for (j = 0; j < segs.length; j++) {
+          if (!/\S/.test(segs[j])) continue;
+          if (out.items.length + out.bad.length >= 60) { out.truncated = true; return out; }
+          r = qkSeg(segs[j], prev);
+          if (r.why) out.bad.push({ raw: (segs.length === 1 ? raw : segs[j]).replace(/^\s+|\s+$/g, '').slice(0, 120), why: r.why, line: i + 1 });
+          else { r.line = i + 1; out.items.push(r); prev = r; }
+        }
+      }
+      return out;
+    }
+    function qkLow(s) { return String(s).toLowerCase().replace(/\s+/g, ' ').replace(/^ | $/g, ''); }
+    /* the days two classes share while their times overlap */
+    function qkClash(a, b) {
+      var out = [], i;
+      if (!(a.start < b.end && b.start < a.end)) return out;
+      for (i = 0; i < a.days.length; i++) { if (b.days.indexOf(a.days[i]) >= 0) out.push(a.days[i]); }
+      return out;
+    }
+    function qkSame(a, b) {
+      var i;
+      if (qkLow(a.title) !== qkLow(b.title) || a.start !== b.start || a.end !== b.end) return false;
+      for (i = 0; i < a.days.length; i++) { if (b.days.indexOf(a.days[i]) < 0) return false; }
+      return true;
+    }
+    /* qk:pure end */
+
+    var QK_BOLT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
+    var QK_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var QK_EX = ['STAT 111 mon wed 8-9:30 NNB 201', 'CSCD 201 tue thu 10:30am-12pm Computer Science Lab', 'ECON 105 fri 1-2:30 Economics Hall'];
+    var QK_ADDR = 'University of Ghana, Legon, Accra';
+    var qkStore = CT.store('quick');
+
+    function qkDefaultAddr() {
+      var saved = qkStore.get('addr', null), p;
+      if (typeof saved === 'string') return saved;
+      p = LS.get('ct.planner', null);
+      if (p && p.prefs && typeof p.prefs.campus === 'string' && p.prefs.campus) return p.prefs.campus;
+      return QK_ADDR;
+    }
+    function qkDayText(days) {
+      var a = [], i;
+      for (i = 0; i < days.length; i++) a.push(QK_SHORT[days[i]]);
+      return a.join(' \u00b7 ');
+    }
+    function qkSig(c) { return qkLow(c.title) + '|' + c.days.join('') + '|' + c.start + '|' + c.end; }
+
+    function openQuick(prefill) {
+      CT.sheet({
+        title: 'Quick add', kicker: 'Type it like you\u2019d text it', size: 'md', focus: '#qkText',
+        render: function (body, api) {
+          var forced = {}, items = [], ta, out, go, addr, timer = 0, busy = false;
+          body.innerHTML =
+            '<p class="ct-muted qk-lead">One class per line. The day, time and room can come in any order.</p>' +
+            '<label class="qk-lab" for="qkText">Your classes</label>' +
+            '<textarea id="qkText" class="qk-text" rows="4" placeholder="' + esc(QK_EX[0]) + '" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="5000"></textarea>' +
+            '<div class="qk-ex"><span class="ct-muted">Try</span>' +
+            QK_EX.map(function (t, i) { return '<button type="button" class="qk-try" data-ex="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+            '<div id="qkOut" class="qk-out" aria-live="polite"></div>' +
+            '<label class="qk-lab" for="qkAddr">Campus address, for directions</label>' +
+            '<input id="qkAddr" type="text" autocomplete="off" maxlength="120">' +
+            '<div class="qk-foot"><button type="button" id="qkGo" class="btn" disabled>Add 0 classes</button></div>';
+          ta = body.querySelector('#qkText'); out = body.querySelector('#qkOut');
+          go = body.querySelector('#qkGo'); addr = body.querySelector('#qkAddr');
+          addr.value = qkDefaultAddr();
+          if (typeof prefill === 'string' && prefill) ta.value = prefill.slice(0, 2000);
+
+          function picked() {
+            var list = [], i;
+            for (i = 0; i < items.length; i++) { if (items[i].on) list.push(items[i]); }
+            return list;
+          }
+          function label() {
+            var n = picked().length;
+            go.textContent = 'Add ' + n + (n === 1 ? ' class' : ' classes');
+            go.disabled = busy || n === 0;
+          }
+          function show() {
+            var res = qkParseText(ta.value), have = CT.classes(), html = '', i, k, c, chips, hit, names, d, sig;
+            items = [];
+            for (i = 0; i < res.items.length; i++) {
+              c = res.items[i]; chips = ''; names = [];
+              c.dup = false;
+              for (k = 0; k < have.length; k++) {
+                if (qkSame(c, have[k])) c.dup = true;
+                else {
+                  hit = qkClash(c, have[k]);
+                  if (hit.length) names.push(have[k].title + ' on ' + QK_SHORT[hit[0]]);
+                }
+              }
+              for (k = 0; k < items.length; k++) {
+                hit = qkClash(c, items[k]);
+                if (hit.length && items[k].on) names.push(items[k].title + ' on ' + QK_SHORT[hit[0]]);
+              }
+              sig = qkSig(c);
+              c.on = forced.hasOwnProperty(sig) ? forced[sig] : !c.dup;
+              c.sig = sig;
+              if (c.dup) chips += CT.chipHtml('Already in your timetable', 'warn');
+              if (names.length) chips += CT.chipHtml('Clashes with ' + names[0], 'bad');
+              if (!c.venue) chips += CT.chipHtml('No venue yet', 'cool');
+              c.chips = chips;
+              items.push(c);
+            }
+            for (i = 0; i < items.length; i++) {
+              c = items[i];
+              html += '<label class="qk-item ct-card"><input type="checkbox" class="qk-ck" data-i="' + i + '"' + (c.on ? ' checked' : '') + ' aria-label="Add ' + esc(c.title) + '">' +
+                '<span class="qk-main"><b class="qk-t">' + esc(c.title) + '</b>' +
+                '<span class="qk-meta">' + esc(qkDayText(c.days)) + ' \u00b7 ' + esc(fmt12(c.start)) + ' \u2013 ' + esc(fmt12(c.end)) + '</span>' +
+                (c.venue ? '<span class="qk-venue">' + esc(c.venue) + '</span>' : '') +
+                (c.chips ? '<span class="ct-chips">' + c.chips + '</span>' : '') + '</span></label>';
+            }
+            for (i = 0; i < res.bad.length; i++) {
+              html += '<div class="qk-bad"><span class="qk-raw">' + esc(res.bad[i].raw) + '</span><span class="qk-why">' + esc(res.bad[i].why) + '</span></div>';
+            }
+            if (res.truncated) html += '<p class="ct-muted">That\u2019s a lot of text. I only read the first part.</p>';
+            if (!html) html = '<p class="ct-muted qk-none">Nothing yet. Type a class above or tap an example.</p>';
+            out.innerHTML = html;
+            label();
+          }
+          function later() { clearTimeout(timer); timer = setTimeout(show, 120); }
+          ta.addEventListener('input', later);
+          ta.addEventListener('keydown', function (e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (!go.disabled) go.click(); }
+          });
+          body.querySelector('.qk-ex').addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('.qk-try') : null;
+            if (!b) return;
+            ta.value = (ta.value && !/\n$/.test(ta.value) ? ta.value + '\n' : ta.value) + QK_EX[+b.getAttribute('data-ex')];
+            ta.focus(); show();
+          });
+          out.addEventListener('change', function (e) {
+            var t = e.target, i = t && t.getAttribute ? t.getAttribute('data-i') : null;
+            if (i == null || !items[+i]) return;
+            items[+i].on = !!t.checked; forced[items[+i].sig] = items[+i].on;
+            label();
+          });
+          go.addEventListener('click', async function () {
+            var list = picked(), base = CT.classes().length, n = 0, bad = 0, a = addr.value.replace(/^\s+|\s+$/g, ''), i, c;
+            if (!list.length || busy) return;
+            busy = true; label();
+            for (i = 0; i < list.length; i++) {
+              c = list[i];
+              try {
+                await saveClass(normalize(newId(), { title: c.title, days: c.days.slice(), start: c.start, end: c.end, venue: c.venue, address: a, notes: '', color: (base + n) % 6 }));
+                n++;
+              } catch (err) { bad++; }
+            }
+            busy = false;
+            qkStore.set('addr', a);
+            if (n) CT.refresh();
+            if (!bad) { api.close(); CT.say('Added ' + n + (n === 1 ? ' class' : ' classes')); }
+            else {
+              CT.say(n + ' added, ' + bad + ' didn\u2019t save. Try again.', 'warn');
+              show();
+            }
+          });
+          show();
+        }
+      });
+    }
+
+    CT.tool({ id: 'quick', label: 'Quick add', icon: QK_BOLT, hint: 'Type your classes like a text message', order: 10, open: function () { openQuick(''); } });
+    CT.route('add', function (raw) {
+      var t = raw;
+      try { t = decodeURIComponent(raw); } catch (e) { t = raw; }
+      CT.whenLoaded(function () { openQuick(t); });
+    });
   })();
   /* ===== MODULE quick: end ===== */
 
