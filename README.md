@@ -89,9 +89,9 @@ A row of tools sits under the next-class banner.
 
 ## Publish it from GitHub
 
-In Netlify: Project configuration, then Build & deploy, then Link repository, and pick this repo (branch
-`main`, no build command; `netlify.toml` already sets the folders). Every push then deploys by itself,
-including the schedule reader.
+In Netlify: Project configuration, Developer settings, Continuous deployment, Repository, then Link
+repository, and pick this repo (branch `main`, no build command; `netlify.toml` already sets the folders).
+Every push then deploys by itself, including the schedule reader.
 
 ## Notes
 
