@@ -79,6 +79,19 @@ A row of tools sits under the next-class banner.
   classes to add. Save friends to see when everyone is free and download a study block for your calendar.
 - **Now.** A water tank that is full before your first class and drains as you sit through the day, with the
   countdown, venue and directions. `/#now` opens it. It can keep the screen on and lean with your phone.
+- **Alarms.** Pops up after you add your first class of a visit (with a "don't open again" box). Download the
+  calendar file and see exactly what is in it first, set the alarms in your Clock app from a ready list, add
+  classes through Google Calendar's own site, turn on optional notifications (tap one for directions), and
+  save or print a copy of the week.
+- **Works offline and installs.** After one visit the page opens with no internet, and it can be added to the
+  home screen. Pages are fetched from the network first, so a new deploy shows up on the next visit.
+  `/?nosw=1` removes the offline copy.
+
+## Publish it from GitHub
+
+In Netlify: Project configuration, then Build & deploy, then Link repository, and pick this repo (branch
+`main`, no build command; `netlify.toml` already sets the folders). Every push then deploys by itself,
+including the schedule reader.
 
 ## Notes
 

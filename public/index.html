@@ -971,10 +971,46 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
 /* ===== MODULE rain css: end ===== */
 
 /* ===== MODULE pwa css: begin ===== */
+.pw-steps { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; }
+.pw-steps li { display: flex; align-items: center; gap: 14px; }
+.pw-pic { flex: 0 0 auto; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--accent); }
+.pw-pic svg { width: 26px; height: 26px; }
+.pw-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
 /* ===== MODULE pwa css: end ===== */
+/* ===== MODULE take css: begin ===== */
+.tk-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.tk-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tk-sec h3 { font-size: 16px; margin: 0; }
+.tk-sec summary { min-height: 36px; display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; font-weight: 600; font-size: 14px; }
+.tk-sec summary::-webkit-details-marker { display: none; }
+.tk-sec summary::after { content: '\25BE'; margin-left: auto; color: var(--muted); transition: transform .2s; }
+.tk-sec details[open] > summary::after { transform: rotate(180deg); }
+.tk-sec .msg:empty { margin-top: -10px; }
+.tk-sec details[open] > summary { margin-bottom: 8px; }
+.tk-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.tk-pre { max-height: 240px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font: 11.5px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tk-alarms { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.tk-alarms li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14px; overflow-wrap: anywhere; }
+.tk-alarms b { font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tk-days { display: block; font-weight: 600; }
+.tk-never { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; color: var(--muted); }
+#tkPrint { display: none; }
+@media print {
+  html.tk-printing, html.tk-printing body { background: #fff !important; overflow: visible !important; height: auto !important; position: static !important; }
+  html.tk-printing body > *:not(#tkPrint) { display: none !important; }
+  html.tk-printing #tkPrint { display: block; color: #000; font: 14px/1.5 system-ui, sans-serif; }
+  html.tk-printing #tkPrint ul { list-style: none; padding: 0; }
+  html.tk-printing #tkPrint li { padding: 6px 0; border-bottom: 1px solid #ccc; break-inside: avoid; }
+}
+/* ===== MODULE take css: end ===== */
 </style>
 
 <!-- ===== MODULE pwa head: begin ===== -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Timetable">
 <!-- ===== MODULE pwa head: end ===== -->
 
 </head>
@@ -1083,7 +1119,7 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
       </label>
       <button type="button" class="btn ghost small" data-act="preview">Preview alert</button>
     </div>
-    <p class="hint">Alerts pop up while this page is open on your device, with a Directions button. They run only inside the calendar period you pick below, so they stop when the semester ends. The calendar file carries the same reminder for every class in that period, so your phone can alert you even when this page is closed. Times follow your device clock. Drag an alert anywhere on the screen and the next one shows up where you left it.</p>
+    <p class="hint">Alerts pop up while this page is open on your device, with a Directions button. They run only inside the calendar period you pick below, so they stop when the semester ends. The calendar file carries the same reminder for every class in that period, so your phone can alert you even when this page is closed. Times follow your device clock. Drag an alert anywhere on the screen and the next one shows up where you left it. Notifications are optional: your browser asks first, you can turn them off later, and skipping them doesn’t affect your calendar or clock alarms.</p>
   </section>
 
   <section class="panel" id="semPanel" aria-labelledby="semH">
@@ -1166,6 +1202,10 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
     <div class="row">
       <button type="button" class="btn" data-act="download">Download calendar (.ics)</button>
       <p class="msg" id="calMsg" role="status"></p>
+    </div>
+    <div class="row">
+      <button type="button" class="btn ghost small" data-tk-open="file">See what is in the file</button>
+      <button type="button" class="btn ghost small" data-tk-open="">Clock alarms, copy and print</button>
     </div>
     <div class="fallback" id="fallback" hidden>
       <p class="hint">This page can't save a .ics file directly on your device. Copy the text below, paste it into a new text file, name the file <strong>timetable.ics</strong>, then open it to import. You can also tap Google Calendar on any class above.</p>
@@ -1698,6 +1738,7 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
       var wasEdit = !!existing;
       resetForm();
       setMsg(wasEdit ? 'Class updated.' : 'Class added.');
+      if (!wasEdit) CT.emit('added');
     } catch (e) { setMsg(writeFailed(e), true); }
     $('fSave').disabled = false;
   }
@@ -1711,6 +1752,7 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
       for (var i = 0; i < samples.length; i++) {
         await saveClass(normalize(newId(), Object.assign({ address: '', color: state.classes.length % 6 }, samples[i], { color: i % 6 })));
       }
+      CT.emit('added');
     } catch (e) { setMsg(writeFailed(e), true); }
   }
 
@@ -1731,11 +1773,21 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
     var sv = LS.get('ct.toastpos', null);
     var dg = silk(t, { ignore: 'a,button', keys: false, onEnd: function (x, y) { LS.set('ct.toastpos', { x: Math.round(x), y: Math.round(y) }); } });
     if (sv && typeof sv.x === 'number' && typeof sv.y === 'number') requestAnimationFrame(function () { dg.set(sv.x, sv.y, false); });
-    if (!o.preview) {
+    if (!o.preview) notify(o);
+  }
+  /* a tap on the notification opens directions; Android only allows these through the service worker */
+  function notify(o) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    var opts = { body: o.when + ' · ' + o.venue, data: { url: o.url }, icon: '/icons/icon-192.png' };
+    var plain = function () {
       try {
-        if ('Notification' in window && Notification.permission === 'granted') new Notification(o.title, { body: o.when + ' · ' + o.venue });
+        var n = new Notification(o.title, opts);
+        n.onclick = function () { window.open(o.url, '_blank', 'noopener'); n.close(); };
       } catch (e) { /* notifications unavailable here */ }
-    }
+    };
+    var sw = navigator.serviceWorker;
+    if (sw && sw.controller) sw.ready.then(function (reg) { return reg.showNotification(o.title, opts); }).catch(plain);
+    else plain();
   }
   function checkAlerts() {
     if (!prefs.alerts || !state.loaded) return;
@@ -3522,7 +3574,7 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
             busy = false;
             qkStore.set('addr', a);
             if (n) CT.refresh();
-            if (!bad) { api.close(); CT.say('Added ' + n + (n === 1 ? ' class' : ' classes')); }
+            if (!bad) { api.close(); CT.say('Added ' + n + (n === 1 ? ' class' : ' classes')); if (n) CT.emit('added'); }
             else {
               CT.say(n + ' added, ' + bad + ' didn\u2019t save. Try again.', 'warn');
               show();
@@ -4311,7 +4363,7 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
             }
             busy = false;
             if (n) CT.refresh();
-            if (!bad) { api.close(); CT.say('Added ' + n + (n === 1 ? ' class' : ' classes')); }
+            if (!bad) { api.close(); CT.say('Added ' + n + (n === 1 ? ' class' : ' classes')); if (n) CT.emit('added'); }
             else { CT.say(n + ' added, ' + bad + ' didn\u2019t save. Try again.', 'warn'); count(); }
           });
           count();
@@ -4341,9 +4393,298 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
 
   /* ===== MODULE pwa: begin ===== */
   (function () {
-    /* pwa: install and offline */
+    /* pwa: add it to the home screen, and open it with no signal */
+
+    /* ---- the escape hatch: /?nosw=1 removes the offline copy completely ---- */
+    if (/[?&]nosw(=|&|$)/.test(location.search)) {
+      var jobs = [];
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+      }
+      if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+      var back = function () {
+        var u = new URL(location.href);
+        u.searchParams.delete('nosw');
+        location.replace(u.pathname + u.search + u.hash);
+      };
+      Promise.all(jobs).then(back, back);
+      return;
+    }
+
+    var PW = { ask: null };
+    var PW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m0 0-4-4m4 4 4-4"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>';
+    var PW_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
+    var PW_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+    var PW_TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>';
+
+    function pwStandalone() {
+      return !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true);
+    }
+    var tool = CT.tool({ id: 'pwa', label: 'Install', icon: PW_ICON, hint: 'Add it to your home screen', order: 90, hidden: true, open: pwInstall });
+
+    function pwSteps() {
+      CT.sheet({
+        title: 'Add to your home screen', kicker: 'Works like an app', size: 'md', focus: '#pwOk',
+        render: function (body, api) {
+          body.innerHTML = '<ol class="pw-steps">' +
+            '<li><span class="pw-pic">' + PW_SHARE + '</span><span>Tap <b>Share</b> at the bottom of Safari.</span></li>' +
+            '<li><span class="pw-pic">' + PW_PLUS + '</span><span>Choose <b>Add to Home Screen</b>.</span></li>' +
+            '<li><span class="pw-pic">' + PW_TICK + '</span><span>Tap <b>Add</b>. Look for <b>Timetable</b> on your home screen.</span></li></ol>' +
+            '<p class="ct-muted">Opened this from WhatsApp or Instagram? Tap the menu and choose <b>Open in Safari</b> first.</p>' +
+            '<p class="ct-muted">On iPhone the home screen app keeps its own copy of your timetable, so send yourself a <b>Share</b> link first and open it there.</p>' +
+            '<div class="pw-foot"><button type="button" class="btn" id="pwOk">Got it</button></div>';
+          body.querySelector('#pwOk').addEventListener('click', function () { api.close(); });
+        }
+      });
+    }
+    function pwInstall() {
+      var d = PW.ask;
+      if (!d) { pwSteps(); return; }
+      PW.ask = null;
+      tool.hide();                     /* one question per offer; the browser will offer again later if refused */
+      try { d.prompt(); } catch (e) { /* the browser changed its mind */ }
+    }
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      PW.ask = e;
+      if (!pwStandalone()) tool.show();
+    });
+    window.addEventListener('appinstalled', function () {
+      PW.ask = null; tool.hide();
+      CT.say('Installed. Find it on your home screen.');
+    });
+    if (isIOS() && !pwStandalone()) tool.show();
+
+    /* ---- offline copy ---- */
+    var sw = navigator.serviceWorker;
+    if (sw && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      var had = !!sw.controller;              /* false on a first visit: nothing to announce then */
+      var start = function () {
+        var go = function () { try { sw.register('/sw.js').then(null, function () { }); } catch (e) { /* not allowed here */ } };
+        if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 800);
+      };
+      if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+      sw.addEventListener('controllerchange', function () {
+        if (had) CT.nudge('pw-update', { priority: 5, tone: 'good', key: 'u' + Date.now(), html: 'A new version is ready. <button type="button" class="btn small" data-pwa="update">Refresh</button>' });
+        had = true;
+      });
+      document.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('[data-pwa="update"]')) location.reload();
+      });
+    }
+
+    function pwNet() {
+      if (navigator.onLine === false) CT.nudge('pw-offline', { priority: 0, key: 'o' + Date.now(), html: 'You\u2019re offline. Your timetable still works.' });
+      else CT.unnudge('pw-offline');
+    }
+    window.addEventListener('online', pwNet);
+    window.addEventListener('offline', pwNet);
+    CT.whenLoaded(pwNet);
   })();
   /* ===== MODULE pwa: end ===== */
+  /* ===== MODULE take: begin ===== */
+  (function () {
+    /* take: get the timetable out of the site: calendar file, clock alarms, a copy to keep */
+    /* tk:pure begin */
+    /* one alarm per class time: lead minutes early, on the previous day if that crosses midnight */
+    function tkAlarms(classes, lead) {
+      function two(n) { return (n < 10 ? '0' : '') + n; }
+      function rank(d) { return (d + 6) % 7; }                     /* Monday first */
+      var rows = [];
+      classes.forEach(function (c) {
+        if (!c.days || !c.days.length) return;
+        var p = c.start.split(':'), m = (+p[0]) * 60 + (+p[1]) - lead, shift = 0;
+        if (m < 0) { m += 1440; shift = 6; }
+        var days = c.days.map(function (d) { return (d + shift) % 7; }).sort(function (a, b) { return rank(a) - rank(b); });
+        rows.push({ id: c.id, title: c.title, start: c.start, time: two(Math.floor(m / 60)) + ':' + two(m % 60), days: days });
+      });
+      return rows.sort(function (a, b) {
+        return (rank(a.days[0]) - rank(b.days[0])) || (a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
+      });
+    }
+    /* tk:pure end */
+
+    var TK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+    var tkStore = CT.store('take');
+    var tkShown = false;           /* it opens by itself once a visit at most */
+
+    function tkDays(list) { return list.map(function (d) { return dayName(d).s; }).join(', '); }
+    function tkIcs() { return buildIcs(state.classes, range(), prefs.lead); }
+    function tkIcsName() { var r = range(); return 'class-timetable-' + ymd(r.start) + '-' + ymd(r.end) + '.ics'; }
+    function tkListText() {
+      return 'Class alarms (' + prefs.lead + ' minutes early)\n' + tkAlarms(state.classes, prefs.lead).map(function (a) {
+        return fmt12(a.time) + '  ' + tkDays(a.days) + '  ' + a.title + ' (starts ' + fmt12(a.start) + ')';
+      }).join('\n');
+    }
+
+    /* the copy to keep: the whole week, no scripts, opens with no internet */
+    function tkWeek() {
+      var r = range(), sem = currentSem();
+      var out = '<h1>My class timetable</h1><p>' + (sem && sem.name ? esc(sem.name) + ' &middot; ' : '') + esc(fmtDate(r.start)) + ' to ' + esc(fmtDate(r.end)) + '</p>';
+      DAYS.forEach(function (d) {
+        var items = state.classes.filter(function (c) { return c.days.indexOf(d.i) >= 0; }).sort(byStart);
+        if (!items.length) return;
+        out += '<h2>' + d.l + '</h2><ul>' + items.map(function (c) {
+          return '<li><b>' + esc(fmt12(c.start)) + ' &ndash; ' + esc(fmt12(c.end)) + '</b> &nbsp;' + esc(c.title) +
+            '<br>' + esc(dest(c)) + (c.notes ? '<br><i>' + esc(c.notes) + '</i>' : '') +
+            '<br><a href="' + esc(dirUrl(c)) + '">Directions</a></li>';
+        }).join('') + '</ul>';
+      });
+      return out;
+    }
+    function tkPage() {
+      return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My class timetable</title>' +
+        '<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:20px 16px;color:#111;background:#fff}' +
+        'h1{font-size:24px;margin:0}h2{font-size:15px;margin:22px 0 6px;text-transform:uppercase;letter-spacing:.08em;border-bottom:2px solid #111}' +
+        'ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-bottom:1px solid #ccc;break-inside:avoid}p{margin:4px 0;color:#444}a{color:#1a4bd6}</style></head><body>' +
+        tkWeek() + '</body></html>';
+    }
+    function tkPrint() {
+      var box = $('tkPrint');
+      if (!box) { box = document.createElement('div'); box.id = 'tkPrint'; document.body.appendChild(box); }
+      box.innerHTML = tkWeek();
+      document.documentElement.classList.add('tk-printing');
+      var done = function () { document.documentElement.classList.remove('tk-printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      window.print();
+    }
+
+    function tkBody() {
+      var lead = prefs.lead;
+      var opts = [5, 10, 15, 30, 45, 60].map(function (m) {
+        return '<option value="' + m + '"' + (m === lead ? ' selected' : '') + '>' + (m === 60 ? '1 hour' : m + ' minutes') + '</option>';
+      }).join('');
+      var rows = tkAlarms(state.classes, lead).map(function (a) {
+        var c = state.classes.find(function (x) { return x.id === a.id; }), g = c ? gcalUrl(c) : '';
+        return '<li><b>' + esc(fmt12(a.time)) + '</b><span><span class="tk-days">' + esc(tkDays(a.days)) + '</span>' + esc(a.title) + ' starts ' + esc(fmt12(a.start)) +
+          (g ? '<br><a class="lnk" href="' + esc(g) + '" target="_blank" rel="noopener noreferrer">Add in Google Calendar</a>' : '') + '</span></li>';
+      }).join('');
+      return '<p class="ct-muted">No account needed. Alarms go into your own calendar or clock app, so they keep ringing even if you never open this site again.</p>' +
+
+        '<section class="ct-card tk-sec"><h3>Put it in your calendar</h3>' +
+        '<label class="f" for="tkLead">Remind me before each class<select id="tkLead">' + opts + '</select></label>' +
+        '<div class="row"><button type="button" class="btn" data-tk="ics">Download calendar (.ics)</button>' +
+        '<button type="button" class="btn ghost small" data-tk="see" aria-expanded="false">See what is in the file</button></div>' +
+        '<p class="msg" id="tkMsg" role="status"></p>' +
+        '<div id="tkFile" hidden><p class="ct-muted">This is the whole file: class names, times, venues, a directions link and the alarm. There is no app or code in it.</p><pre class="tk-pre" id="tkPre" tabindex="0"></pre></div>' +
+        '<p class="ct-muted"><b>Apple Calendar and Outlook</b> keep the alarm. <b>Google Calendar, Samsung Calendar</b> and some others can drop it when you import.</p>' +
+        '<details><summary>Using one of those? Add the reminder yourself</summary><ol class="tk-steps">' +
+        '<li>Open your calendar app and tap an imported class.</li><li>Tap <b>Edit</b>.</li>' +
+        '<li>Tap <b>Add notification</b> and choose ' + lead + ' minutes before.</li><li>Save, and choose <b>All events</b>.</li>' +
+        '<li>In your phone settings, check the calendar app may send notifications.</li></ol></details></section>' +
+
+        '<section class="ct-card tk-sec"><details id="tkOwn"><summary>Rather not download anything? Set the alarms yourself</summary>' +
+        '<p class="ct-muted">Add these in your phone\u2019s Clock app, repeating on the days shown. The Google Calendar links create the class on Google\u2019s own site instead.</p>' +
+        '<ul class="tk-alarms">' + rows + '</ul>' +
+        '<div class="row"><button type="button" class="btn ghost small" data-tk="list">Copy the list</button></div>' +
+        '<p class="msg" id="tkListMsg" role="status"></p></details></section>' +
+
+        '<section class="ct-card tk-sec"><h3>Alerts from this site (optional)</h3>' +
+        '<p class="ct-muted">Your browser asks first and you can turn it off any time. Skipping this doesn\u2019t affect your calendar or clock alarms. These only work while the site is open.</p>' +
+        '<div class="row"><button type="button" class="btn ghost" data-tk="notify">Turn on notifications</button></div>' +
+        '<p class="msg" id="tkNoteMsg" role="status"></p></section>' +
+
+        '<section class="ct-card tk-sec"><h3>Keep your own copy</h3>' +
+        '<p class="ct-muted">Your whole week with venues, notes and directions links. It opens in any browser with no internet.</p>' +
+        '<div class="row"><button type="button" class="btn ghost" data-tk="save">Save a copy</button>' +
+        '<button type="button" class="btn ghost" data-tk="print">Print or save as PDF</button></div>' +
+        '<p class="msg" id="tkSaveMsg" role="status"></p></section>' +
+
+        '<label class="tk-never"><input type="checkbox" id="tkNever"' + (tkStore.get('never', false) ? ' checked' : '') + '> Don\u2019t open this by itself again</label>';
+    }
+
+    function tkShowFile(body, show) {
+      var box = body.querySelector('#tkFile'), btn = body.querySelector('[data-tk="see"]');
+      box.hidden = !show;
+      btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+      btn.textContent = show ? 'Hide the file' : 'See what is in the file';
+      if (show) body.querySelector('#tkPre').textContent = tkIcs() || 'No class falls inside your calendar dates. Change the dates on the main page.';
+    }
+    function tkSay(body, id, text) { var m = body.querySelector(id); if (m) m.textContent = text; }
+    function tkNotifyOn(body) {
+      var say = function (t) { tkSay(body, '#tkNoteMsg', t); };
+      var blocked = 'Your browser is blocking notifications for this site. Allow them in its site settings. Pop-up alerts still show while the site is open.';
+      prefs.alerts = true; $('alertsOn').checked = true; LS.set('ct.prefs', prefs); checkAlerts();
+      if (!('Notification' in window)) {
+        say('This browser can\u2019t send notifications, but pop-up alerts are on while the site is open.' + (isIOS() ? ' On iPhone, add the site to your home screen first.' : ''));
+        return;
+      }
+      var done = function (p) {
+        say(p === 'granted' ? 'Notifications are on.' : p === 'denied' ? blocked : 'No answer yet. Tap again when you\u2019re ready.');
+      };
+      if (Notification.permission !== 'default') { done(Notification.permission); return; }
+      try { var asked = Notification.requestPermission(done); if (asked && asked.then) asked.then(done); }
+      catch (e) { say('This browser can\u2019t send notifications here.'); }
+    }
+
+    async function tkClick(body, act) {
+      if (act === 'ics') {
+        var text = tkIcs();
+        if (!text) { tkSay(body, '#tkMsg', 'No class falls inside your calendar dates. Change the dates on the main page.'); return; }
+        var how = await CT.saveFile(tkIcsName(), text, 'text/calendar');
+        tkSay(body, '#tkMsg', how === 'cancelled' ? 'Cancelled.' : how === 'shared' ? 'In the share sheet choose Calendar, then Add All.' : 'Calendar saved. Open the file to add your classes.');
+      } else if (act === 'see') {
+        tkShowFile(body, body.querySelector('#tkFile').hidden);
+      } else if (act === 'list') {
+        var list = tkListText();
+        try { await navigator.clipboard.writeText(list); tkSay(body, '#tkListMsg', 'Copied. Paste it into Notes.'); }
+        catch (e) {
+          var r = document.createRange(), ul = body.querySelector('.tk-alarms'), s = window.getSelection();
+          r.selectNodeContents(ul); s.removeAllRanges(); s.addRange(r);
+          tkSay(body, '#tkListMsg', 'Selected. Press and hold to copy.');
+        }
+      } else if (act === 'notify') {
+        tkNotifyOn(body);
+      } else if (act === 'save') {
+        var got = await CT.saveFile('my-timetable.html', tkPage(), 'text/html');
+        tkSay(body, '#tkSaveMsg', got === 'cancelled' ? 'Cancelled.' : 'Copy saved as my-timetable.html.');
+      } else if (act === 'print') {
+        tkPrint();
+      }
+    }
+
+    function openTake(what) {
+      var empty = !state.classes.length;
+      CT.sheet({
+        title: 'Take it with you', kicker: empty ? 'Nothing to take yet' : 'Calendar, alarms and a copy', size: 'md',
+        render: function (body, api) {
+          if (empty) { body.innerHTML = '<p class="ct-muted">Add a class first. Then you can download your calendar, set alarms and keep a copy.</p>'; return; }
+          var wrap = document.createElement('div');
+          wrap.className = 'tk-wrap';
+          body.appendChild(wrap);
+          var paint = function () { wrap.innerHTML = tkBody(); };
+          paint();
+          wrap.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-tk]') : null;
+            if (b) tkClick(wrap, b.getAttribute('data-tk'));
+          });
+          wrap.addEventListener('change', function (e) {
+            if (e.target.id === 'tkNever') { tkStore.set('never', e.target.checked); return; }
+            if (e.target.id !== 'tkLead') return;
+            var open = !wrap.querySelector('#tkFile').hidden, own = wrap.querySelector('#tkOwn').open;
+            prefs.lead = +e.target.value; LS.set('ct.prefs', prefs); $('leadSel').value = String(prefs.lead); renderSummary();
+            paint();
+            if (own) wrap.querySelector('#tkOwn').open = true;
+            if (open) tkShowFile(wrap, true);
+            wrap.querySelector('#tkLead').focus();
+          });
+          if (what === 'file') tkShowFile(wrap, true);
+        }
+      });
+    }
+
+    CT.tool({ id: 'take', label: 'Alarms', icon: TK_ICON, hint: 'Calendar file, clock alarms and a copy to keep', order: 20, open: function () { openTake(''); } });
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-tk-open]') : null;
+      if (b) openTake(b.getAttribute('data-tk-open'));
+    });
+    CT.on('added', function () {
+      if (tkShown || tkStore.get('never', false) || !state.classes.length) return;
+      tkShown = true;
+      setTimeout(function () { openTake(''); }, 350);
+    });
+  })();
+  /* ===== MODULE take: end ===== */
 
   /* ---------- calendar download ---------- */
   function setCalMsg(t) { $('calMsg').textContent = t || ''; }
@@ -4963,6 +5304,7 @@ html.ct-lock, html.ct-lock body { overflow: hidden; }
       if (replace) { var old = state.classes.slice(); for (var a = 0; a < old.length; a++) await removeClass(old[a].id); }
       var items = plToClasses(opt);
       for (var b = 0; b < items.length; b++) await saveClass(items[b]);
+      CT.emit('added');
       plMsg('plMsg3', 'Done. ' + items.length + (items.length === 1 ? ' class is' : ' classes are') + ' in your timetable. Open "This week" to see them, then set your semester dates and alerts.');
     } catch (e) { plMsg('plMsg3', writeFailed(e), true); }
     PL.applying = false; renderPlResults();
